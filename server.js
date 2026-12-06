@@ -165,6 +165,11 @@ async function initializeDatabase() {
     )
   `);
 
+await pool.query(`
+  ALTER TABLE settings
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+`);
+  
   await pool.query(`
     CREATE TABLE IF NOT EXISTS orders (
       id UUID PRIMARY KEY,
