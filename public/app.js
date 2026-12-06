@@ -1,139 +1,245 @@
 
-const API = "/api";
-const ORDER_STORAGE_KEY = "stc_current_order";
+"use strict";
 
+/*
+  STARLINK TO CELL - CUSTOMER FRONTEND
+
+  Backend endpoints required:
+  GET  /api/plans
+  POST /api/orders
+  GET  /api/orders/:id
+  POST /api/orders/:id/screenshot
+
+  Screenshot form field name: receipt
+
+  Expected order statuses:
+  payment_ready
+  payment_submitted
+  payment_approved
+  awaiting_activation
+  activated
+  rejected
+*/
+
+const API_BASE = "";
+const STORAGE_KEY = "stc_current_order";
+const MAX_RECEIPT_SIZE = 5 * 1024 * 1024;
+
+let availablePlans = [];
 let selectedPlan = null;
-let currentOrder = null;
+let currentOrderId = null;
+let currentPaymentSettings = null;
 let statusTimer = null;
-let polling = false;
 
 const $ = (id) => document.getElementById(id);
 
-function showPanel(id) {
-  const panelIds = [
-    "details-modal",
-    "processing-panel",
-    "payment-panel",
-    "review-panel",
-    "activation-panel",
-    "success-panel"
+function showView(viewId) {
+  const views = [
+    "plans-view",
+    "details-view",
+    "processing-view",
+    "payment-view",
+    "review-view",
+    "activation-view",
+    "success-view",
+    "rejected-view"
   ];
 
-  panelIds.forEach(panelId => {
-    $(panelId).classList.add("hidden");
+  views.forEach((id) => {
+    const element = $(id);
+    if (element) element.classList.add("hidden");
   });
 
-  if (id) $(id).classList.remove("hidden");
+  const selectedView = $(viewId);
+  if (selectedView) selectedView.classList.remove("hidden");
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function money(amount, currency) {
-  return `${currency || "USD"} ${Number(amount || 0).toFixed(2)}`;
+function showError(elementId, message) {
+  const element = $(elementId);
+  if (!element) return;
+
+  element.textContent = message;
+  element.classList.remove("hidden");
+}
+
+function clearError(elementId) {
+  const element = $(elementId);
+  if (!element) return;
+
+  element.textContent = "";
+  element.classList.add("hidden");
+}
+
+function formatMoney(amount, currency) {
+  const value = Number(amount);
+
+  if (!Number.isFinite(value)) {
+    return `${currency || ""} ${amount ?? ""}`.trim();
+  }
+
+  return `${currency || "USD"} ${value.toFixed(2)}`;
+}
+
+function getPlanName(plan) {
+  return plan.name || plan.plan_name || "Data Plan";
+}
+
+function getPlanData(plan) {
+  return plan.data_size || plan.data_amount || plan.data || "";
+}
+
+function getPlanValidity(plan) {
+  const days = plan.validity_days || plan.duration_days || plan.days;
+
+  if (days) return `${days} days`;
+
+  return plan.validity || plan.duration || "";
+}
+
+function getPlanPrice(plan) {
+  return plan.price ?? plan.amount ?? 0;
+}
+
+function getPlanCurrency(plan) {
+  return plan.currency || "USD";
 }
 
 async function apiRequest(url, options = {}) {
-  const response = await fetch(`${API}${url}`, options);
-  const data = await response.json().catch(() => ({}));
+  const response = await fetch(`${API_BASE}${url}`, options);
+
+  let data = {};
+
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
 
   if (!response.ok) {
-    throw new Error(data.error || "Something went wrong. Please try again.");
+    throw new Error(
+      data.error ||
+      data.message ||
+      `Request failed (${response.status})`
+    );
   }
 
   return data;
 }
 
-// LOAD DATA PLANS
+/* ---------------------------
+   LOAD AND DISPLAY PLANS
+---------------------------- */
+
 async function loadPlans() {
-  const grid = $("plans-grid");
+  const container = $("plans-container");
 
   try {
-    const plans = await apiRequest("/plans");
+    const result = await apiRequest("/api/plans");
 
-    if (!Array.isArray(plans) || plans.length === 0) {
-      grid.innerHTML = '<div class="loading-card">No data plans are currently available.</div>';
+    availablePlans = Array.isArray(result)
+      ? result
+      : result.plans || [];
+
+    container.innerHTML = "";
+
+    if (availablePlans.length === 0) {
+      container.innerHTML =
+        '<div class="panel center">No plans are currently available. Please check again later.</div>';
       return;
     }
 
-    grid.innerHTML = "";
+    availablePlans.forEach((plan) => {
+      const card = document.createElement("div");
+      card.className = "plan-card";
 
-    plans.forEach((plan, index) => {
-      const card = document.createElement("article");
-      card.className = `plan-card ${index === 2 ? "featured" : ""}`;
+      const name = document.createElement("h3");
+      name.textContent = getPlanName(plan);
 
-      const tag = document.createElement("span");
-      tag.className = "plan-tag";
-      tag.textContent = index === 2 ? "POPULAR PACKAGE" : "DATA PACKAGE";
-
-      const heading = document.createElement("h3");
-      heading.textContent = plan.name;
-
-      const data = document.createElement("p");
+      const data = document.createElement("div");
       data.className = "plan-data";
-      data.textContent = plan.data_amount || plan.name;
+      data.textContent = getPlanData(plan) || getPlanName(plan);
+
+      const validity = document.createElement("div");
+      validity.className = "plan-detail";
+      validity.textContent = `Validity: ${getPlanValidity(plan) || "As specified"}`;
 
       const price = document.createElement("div");
       price.className = "plan-price";
-      price.textContent = money(plan.price, plan.currency);
-
-      const validity = document.createElement("p");
-      validity.className = "plan-validity";
-      validity.textContent = `Validity: ${plan.validity}`;
+      price.textContent = formatMoney(
+        getPlanPrice(plan),
+        getPlanCurrency(plan)
+      );
 
       const button = document.createElement("button");
-      button.className = "plan-button";
       button.type = "button";
-      button.textContent = "Choose this plan";
-      button.addEventListener("click", () => openOrderForm(plan));
+      button.textContent = "Choose Plan";
+      button.addEventListener("click", () => choosePlan(plan));
 
-      card.append(tag, heading, data, price, validity, button);
-      grid.appendChild(card);
+      card.append(name, data, validity, price, button);
+      container.appendChild(card);
     });
+
   } catch (error) {
-    grid.innerHTML = '<div class="loading-card">Unable to load plans. Please try again later.</div>';
-    $("plans-error").textContent = error.message;
+    container.innerHTML = "";
+    showError("plans-error", error.message);
   }
 }
 
-// CUSTOMER DETAILS
-function openOrderForm(plan) {
+function choosePlan(plan) {
   selectedPlan = plan;
 
-  $("selected-plan").textContent =
-    `${plan.name} · ${plan.validity} · ${money(plan.price, plan.currency)}`;
+  $("selected-plan-summary").textContent =
+    `${getPlanName(plan)} | ${getPlanData(plan)} | ` +
+    `${getPlanValidity(plan)} | ${formatMoney(getPlanPrice(plan), getPlanCurrency(plan))}`;
 
-  $("order-error").textContent = "";
-  $("order-form").reset();
+  $("customer-phone").value = "";
+  $("customer-reference").value = "";
 
-  showPanel("details-modal");
+  clearError("order-error");
+  showView("details-view");
 }
+
+/* ---------------------------
+   CREATE CUSTOMER ORDER
+---------------------------- */
 
 $("order-form").addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  if (!selectedPlan) return;
-
-  const phone = $("customer-phone").value.trim();
-  const reference = $("customer-reference").value.trim();
-  const button = $("order-submit");
-
-  if (!/^[0-9]{4}$/.test(reference)) {
-    $("order-error").textContent =
-      "Please enter exactly four digits for your customer reference.";
+  if (!selectedPlan) {
+    showError("order-error", "Please select a plan first.");
     return;
   }
 
-  if (!/^\+?[0-9\s()-]{7,20}$/.test(phone)) {
-    $("order-error").textContent =
-      "Please enter a valid mobile number.";
+  const phone = $("customer-phone").value.trim();
+  const reference = $("customer-reference").value.trim();
+  const button = $("submit-order");
+
+  clearError("order-error");
+
+  if (!phone) {
+    showError("order-error", "Please enter your EcoCash phone number.");
+    return;
+  }
+
+  if (!/^[0-9]{4}$/.test(reference)) {
+    showError("order-error", "Your customer reference must contain exactly four digits.");
     return;
   }
 
   button.disabled = true;
-  button.textContent = "Submitting...";
+  button.textContent = "Creating Order...";
+
+  showView("processing-view");
 
   try {
-    const order = await apiRequest("/orders", {
+    const result = await apiRequest("/api/orders", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
         phone,
         reference,
@@ -141,73 +247,104 @@ $("order-form").addEventListener("submit", async (event) => {
       })
     });
 
-    if (!order.id) {
+    if (!result.id) {
       throw new Error("The server did not return an order ID.");
     }
 
-    currentOrder = order;
-    localStorage.setItem(ORDER_STORAGE_KEY, order.id);
+    currentOrderId = result.id;
 
-    $("processing-order").textContent = `Order: ${order.id}`;
-    $("processing-status").textContent = "Your request has been received.";
+    localStorage.setItem(STORAGE_KEY, currentOrderId);
 
-    showPanel("processing-panel");
+    currentPaymentSettings =
+      result.payment_snapshot ||
+      result.paymentSnapshot ||
+      result.payment ||
+      null;
 
-    await refreshOrderStatus();
+    if (result.status === "payment_ready") {
+      if (currentPaymentSettings) {
+        displayPaymentDetails(currentPaymentSettings);
+      } else {
+        await refreshOrderStatus();
+      }
+    } else {
+      await handleOrderStatus(result.status, result);
+    }
+
     startStatusPolling();
 
   } catch (error) {
-    $("order-error").textContent = error.message;
+    showView("details-view");
+    showError("order-error", error.message);
+
   } finally {
     button.disabled = false;
-    button.textContent = "Submit request";
+    button.textContent = "Continue to Payment";
   }
 });
 
-// PAYMENT DETAILS
+/* ---------------------------
+   DISPLAY PAYMENT DETAILS
+---------------------------- */
+
 function displayPaymentDetails(settings) {
   if (!settings) {
-    $("pay-number").textContent = "Not available";
-    $("pay-name").textContent = "Not available";
-    $("pay-amount").textContent = "Not available";
+    showError(
+      "receipt-error",
+      "Payment details are not available. Please contact support."
+    );
     return;
   }
 
-  $("pay-number").textContent = settings.ecocash_number || "Not configured";
-  $("pay-name").textContent = settings.account_name || "Not configured";
-  $("pay-amount").textContent =
-    money(settings.amount, settings.currency);
+  $("payment-number").textContent =
+    settings.ecocash_number || "Not configured";
 
-  $("support-contact").textContent = settings.support_contact
-    ? `Need help? Contact: ${settings.support_contact}`
-    : "";
-}
+  $("payment-account-name").textContent =
+    settings.account_name || "Not configured";
 
-function showPaymentPage(order) {
-  const settings = order.payment_snapshot;
+  $("payment-amount").textContent = formatMoney(
+    settings.amount ?? 0,
+    settings.currency || "USD"
+  );
 
-  if (!settings) {
-    $("processing-status").textContent =
-      "Payment details are not yet available. Please wait.";
-    showPanel("processing-panel");
-    return;
+  $("payment-support").textContent =
+    settings.support_contact || "Contact customer support";
+
+  const extraInstructions = $("admin-payment-instructions");
+
+  if (extraInstructions) {
+    extraInstructions.textContent = settings.instructions || "";
   }
 
-  displayPaymentDetails(settings);
-  showPanel("payment-panel");
+  const planName =
+    settings.plan_name ||
+    settings.planName ||
+    (selectedPlan ? getPlanName(selectedPlan) : "Selected Plan");
+
+  $("payment-plan-name").textContent = planName;
+
+  showView("payment-view");
 }
 
-// PAYMENT SCREENSHOT UPLOAD
+/* ---------------------------
+   UPLOAD PAYMENT SCREENSHOT
+---------------------------- */
+
 $("receipt-form").addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const file = $("receipt-file").files[0];
-  const button = $("receipt-submit");
+  clearError("receipt-error");
 
-  $("receipt-error").textContent = "";
+  if (!currentOrderId) {
+    showError("receipt-error", "Your order could not be found. Please start again.");
+    return;
+  }
+
+  const fileInput = $("receipt-file");
+  const file = fileInput.files[0];
 
   if (!file) {
-    $("receipt-error").textContent = "Please select your payment screenshot.";
+    showError("receipt-error", "Please select your payment screenshot.");
     return;
   }
 
@@ -218,99 +355,143 @@ $("receipt-form").addEventListener("submit", async (event) => {
   ];
 
   if (!allowedTypes.includes(file.type)) {
-    $("receipt-error").textContent =
-      "Only JPG, PNG or PDF files are accepted.";
+    showError("receipt-error", "Only JPG, PNG or PDF files are accepted.");
     return;
   }
 
-  if (file.size > 5 * 1024 * 1024) {
-    $("receipt-error").textContent =
-      "Your file is too large. Maximum size is 5 MB.";
+  if (file.size > MAX_RECEIPT_SIZE) {
+    showError("receipt-error", "Your file is too large. Maximum size is 5 MB.");
     return;
   }
 
-  if (!currentOrder?.id) {
-    $("receipt-error").textContent =
-      "Your order could not be found. Please contact support.";
-    return;
-  }
-
+  const button = $("submit-receipt");
   button.disabled = true;
-  button.textContent = "Uploading...";
+  button.textContent = "Uploading Screenshot...";
 
   try {
     const formData = new FormData();
     formData.append("receipt", file);
 
-    await apiRequest(`/orders/${encodeURIComponent(currentOrder.id)}/screenshot`, {
+    await apiRequest(`/api/orders/${encodeURIComponent(currentOrderId)}/screenshot`, {
       method: "POST",
       body: formData
     });
 
-    $("review-order").textContent = `Order: ${currentOrder.id}`;
-    showPanel("review-panel");
+    fileInput.value = "";
+
+    showView("review-view");
     startStatusPolling();
 
   } catch (error) {
-    $("receipt-error").textContent = error.message;
+    showError("receipt-error", error.message);
+
   } finally {
     button.disabled = false;
-    button.textContent = "Submit Screenshot";
+    button.textContent = "Submit Payment Screenshot";
   }
 });
 
-// CHECK ORDER STATUS
-async function refreshOrderStatus() {
-  if (!currentOrder?.id || polling) return;
+/* ---------------------------
+   CHECK ORDER STATUS
+---------------------------- */
 
-  polling = true;
+async function refreshOrderStatus() {
+  if (!currentOrderId) return;
 
   try {
-    const order = await apiRequest(
-      `/orders/${encodeURIComponent(currentOrder.id)}`
+    const result = await apiRequest(
+      `/api/orders/${encodeURIComponent(currentOrderId)}`
     );
 
-    currentOrder = order;
-
-    const status = order.status;
-
-    if (status === "payment_ready") {
-      showPaymentPage(order);
-    } else if (status === "payment_submitted") {
-      $("review-order").textContent = `Order: ${order.id}`;
-      showPanel("review-panel");
-    } else if (
-      status === "payment_approved" ||
-      status === "awaiting_activation"
-    ) {
-      showPanel("activation-panel");
-    } else if (status === "activated") {
-      stopStatusPolling();
-      localStorage.removeItem(ORDER_STORAGE_KEY);
-      showPanel("success-panel");
-    } else if (status === "rejected") {
-      $("processing-status").textContent =
-        "Your payment was not approved. Please contact customer support.";
-      showPanel("processing-panel");
-    } else {
-      $("processing-status").textContent =
-        "Your request is being processed. Please wait.";
-      showPanel("processing-panel");
+    if (result.payment_snapshot || result.paymentSnapshot) {
+      currentPaymentSettings =
+        result.payment_snapshot || result.paymentSnapshot;
     }
 
+    await handleOrderStatus(result.status, result);
+
   } catch (error) {
-    console.error("Order status check failed:", error);
-  } finally {
-    polling = false;
+    console.error("Could not refresh order status:", error);
   }
 }
+
+async function handleOrderStatus(status, orderData = {}) {
+  if (!status) return;
+
+  switch (status) {
+    case "payment_ready": {
+      const settings =
+        orderData.payment_snapshot ||
+        orderData.paymentSnapshot ||
+        currentPaymentSettings;
+
+      if (settings) {
+        displayPaymentDetails(settings);
+      } else {
+        showView("processing-view");
+      }
+      break;
+    }
+
+    case "payment_submitted":
+      showView("review-view");
+      break;
+
+    case "payment_approved":
+    case "awaiting_activation":
+      showView("activation-view");
+      break;
+
+    case "activated":
+      stopStatusPolling();
+      $("success-order-id").textContent = currentOrderId || "";
+      showView("success-view");
+      break;
+
+    case "rejected":
+      stopStatusPolling();
+
+      const support =
+        currentPaymentSettings?.support_contact || "Please contact customer support.";
+
+      $("rejected-support").textContent = support;
+      showView("rejected-view");
+      break;
+
+    default:
+      console.warn("Unknown order status:", status);
+  }
+}
+
+/* ---------------------------
+   RESTORE ORDER AFTER REFRESH
+---------------------------- */
+
+async function restoreExistingOrder() {
+  const savedOrderId = localStorage.getItem(STORAGE_KEY);
+
+  if (!savedOrderId) {
+    showView("plans-view");
+    return;
+  }
+
+  currentOrderId = savedOrderId;
+  showView("processing-view");
+
+  await refreshOrderStatus();
+  startStatusPolling();
+}
+
+/* ---------------------------
+   AUTOMATIC STATUS REFRESH
+---------------------------- */
 
 function startStatusPolling() {
   stopStatusPolling();
 
   statusTimer = setInterval(() => {
     refreshOrderStatus();
-  }, 5000);
+  }, 10000);
 }
 
 function stopStatusPolling() {
@@ -320,37 +501,35 @@ function stopStatusPolling() {
   }
 }
 
-// RESTORE CUSTOMER'S CURRENT ORDER AFTER REOPENING
-async function restoreOrder() {
-  const savedOrderId = localStorage.getItem(ORDER_STORAGE_KEY);
+/* ---------------------------
+   NAVIGATION BUTTONS
+---------------------------- */
 
-  if (!savedOrderId) return;
+$("cancel-order").addEventListener("click", () => {
+  selectedPlan = null;
+  showView("plans-view");
+});
 
-  currentOrder = { id: savedOrderId };
+$("return-plans").addEventListener("click", () => {
+  stopStatusPolling();
 
-  $("processing-order").textContent = `Order: ${savedOrderId}`;
-  showPanel("processing-panel");
+  currentOrderId = null;
+  currentPaymentSettings = null;
+  selectedPlan = null;
 
-  await refreshOrderStatus();
-  startStatusPolling();
+  localStorage.removeItem(STORAGE_KEY);
+
+  showView("plans-view");
+});
+
+/* ---------------------------
+   START WEBSITE
+---------------------------- */
+
+async function startWebsite() {
+  await loadPlans();
+  await restoreExistingOrder();
 }
 
-// CLOSE MODALS
-document.querySelectorAll("[data-close]").forEach(button => {
-  button.addEventListener("click", () => {
-    showPanel(null);
-  });
-});
-
-document.querySelectorAll(".modal").forEach(modal => {
-  modal.addEventListener("click", event => {
-    if (event.target === modal) showPanel(null);
-  });
-});
-
-// INITIALIZE
-$("year").textContent = new Date().getFullYear();
-
-loadPlans();
-restoreOrder();
-  
+document.addEventListener("DOMContentLoaded", startWebsite);
+                           
