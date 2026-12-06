@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -157,16 +156,23 @@ async function setupDatabase() {
   ];
 
   for (const plan of defaultPlans) {
-    await pool.query(
-      `INSERT INTO plans
-       (name, data_amount, validity, price, currency)
-       SELECT $1, $2, $3, $4, $5
-       WHERE NOT EXISTS (
-         SELECT 1 FROM plans WHERE name = $1
-       )`,
-      plan
-    );
-  }
+  await pool.query(
+    `INSERT INTO plans
+     (name, data_amount, validity, price, currency)
+     SELECT
+       $1::varchar(100),
+       $2::varchar(50),
+       $3::varchar(50),
+       $4::numeric(12,2),
+       $5::varchar(10)
+     WHERE NOT EXISTS (
+       SELECT 1
+       FROM plans
+       WHERE name = $1::varchar(100)
+     )`,
+    plan
+  );
+}
 
   await pool.query(`
     INSERT INTO settings (key, value)
