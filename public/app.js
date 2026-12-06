@@ -1,25 +1,4 @@
-
 "use strict";
-
-/*
-  STARLINK TO CELL - CUSTOMER FRONTEND
-
-  Backend endpoints required:
-  GET  /api/plans
-  POST /api/orders
-  GET  /api/orders/:id
-  POST /api/orders/:id/screenshot
-
-  Screenshot form field name: receipt
-
-  Expected order statuses:
-  payment_ready
-  payment_submitted
-  payment_approved
-  awaiting_activation
-  activated
-  rejected
-*/
 
 const API_BASE = "";
 const STORAGE_KEY = "stc_current_order";
@@ -40,6 +19,7 @@ function showView(viewId) {
     "processing-view",
     "payment-view",
     "review-view",
+    "trial-view",
     "activation-view",
     "success-view",
     "rejected-view"
@@ -99,11 +79,15 @@ function getPlanValidity(plan) {
 }
 
 function getPlanPrice(plan) {
-  return plan.price ?? plan.amount ?? 0;
+  return Number(plan.price ?? plan.amount ?? 0);
 }
 
 function getPlanCurrency(plan) {
   return plan.currency || "USD";
+}
+
+function isFreeTrial(plan) {
+  return getPlanPrice(plan) === 0;
 }
 
 async function apiRequest(url, options = {}) {
@@ -126,6 +110,83 @@ async function apiRequest(url, options = {}) {
   }
 
   return data;
+}
+
+/* ---------------------------
+   FOUR-DIGIT REFERENCE INPUT
+---------------------------- */
+
+function setupReferenceBoxes() {
+  const boxes = Array.from(
+    $("reference-boxes").querySelectorAll("input")
+  );
+
+  boxes.forEach((box, index) => {
+    box.addEventListener("input", () => {
+      box.value = box.value.replace(/\D/g, "").slice(-1);
+
+      if (box.value && index < boxes.length - 1) {
+        boxes[index + 1].focus();
+      }
+    });
+
+    box.addEventListener("keydown", (event) => {
+      if (
+        event.key === "Backspace" &&
+        !box.value &&
+        index > 0
+      ) {
+        boxes[index - 1].focus();
+      }
+
+      if (event.key === "ArrowLeft" && index > 0) {
+        event.preventDefault();
+        boxes[index - 1].focus();
+      }
+
+      if (event.key === "ArrowRight" && index < boxes.length - 1) {
+        event.preventDefault();
+        boxes[index + 1].focus();
+      }
+    });
+
+    box.addEventListener("paste", (event) => {
+      event.preventDefault();
+
+      const pasted = event.clipboardData
+        .getData("text")
+        .replace(/\D/g, "")
+        .slice(0, 4);
+
+      pasted.split("").forEach((digit, digitIndex) => {
+        if (boxes[digitIndex]) {
+          boxes[digitIndex].value = digit;
+        }
+      });
+
+      const nextEmpty = boxes.find((item) => !item.value);
+
+      if (nextEmpty) {
+        nextEmpty.focus();
+      } else {
+        boxes[3].focus();
+      }
+    });
+  });
+}
+
+function getReferenceValue() {
+  return Array.from(
+    $("reference-boxes").querySelectorAll("input")
+  ).map((box) => box.value).join("");
+}
+
+function clearReferenceBoxes() {
+  const boxes = $("reference-boxes").querySelectorAll("input");
+
+  boxes.forEach((box) => {
+    box.value = "";
+  });
 }
 
 /* ---------------------------
@@ -163,21 +224,37 @@ async function loadPlans() {
 
       const validity = document.createElement("div");
       validity.className = "plan-detail";
-      validity.textContent = `Validity: ${getPlanValidity(plan) || "As specified"}`;
+      validity.textContent =
+        `Validity: ${getPlanValidity(plan) || "As specified"}`;
 
       const price = document.createElement("div");
       price.className = "plan-price";
-      price.textContent = formatMoney(
-        getPlanPrice(plan),
-        getPlanCurrency(plan)
-      );
 
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Choose Plan";
+
+      if (isFreeTrial(plan)) {
+        const badge = document.createElement("div");
+        badge.className = "free-badge";
+        badge.textContent = "FREE TRIAL";
+
+        price.textContent = "FREE";
+        button.textContent = "Activate Free Trial";
+
+        card.append(name, badge, data, validity, price, button);
+      } else {
+        price.textContent = formatMoney(
+          getPlanPrice(plan),
+          getPlanCurrency(plan)
+        );
+
+        button.textContent = "Choose Plan";
+
+        card.append(name, data, validity, price, button);
+      }
+
       button.addEventListener("click", () => choosePlan(plan));
 
-      card.append(name, data, validity, price, button);
       container.appendChild(card);
     });
 
@@ -187,18 +264,40 @@ async function loadPlans() {
   }
 }
 
+/* ---------------------------
+   SELECT PLAN
+---------------------------- */
+
 function choosePlan(plan) {
   selectedPlan = plan;
 
+  const free = isFreeTrial(plan);
+
   $("selected-plan-summary").textContent =
     `${getPlanName(plan)} | ${getPlanData(plan)} | ` +
-    `${getPlanValidity(plan)} | ${formatMoney(getPlanPrice(plan), getPlanCurrency(plan))}`;
+    `${getPlanValidity(plan)} | ` +
+    (free ? "FREE TRIAL" : formatMoney(getPlanPrice(plan), getPlanCurrency(plan)));
 
   $("customer-phone").value = "";
-  $("customer-reference").value = "";
+  clearReferenceBoxes();
+
+  $("phone-label").textContent = free
+    ? "Your Contact Phone Number"
+    : "EcoCash Phone Number";
+
+  $("phone-help").textContent = free
+    ? "Enter your phone number so our team can identify your request."
+    : "Enter the phone number associated with your EcoCash account.";
+
+  $("submit-order").textContent = free
+    ? "Activate Free Trial"
+    : "Continue to Payment";
 
   clearError("order-error");
   showView("details-view");
+
+  const boxes = $("reference-boxes").querySelectorAll("input");
+  boxes[0].focus();
 }
 
 /* ---------------------------
@@ -214,18 +313,19 @@ $("order-form").addEventListener("submit", async (event) => {
   }
 
   const phone = $("customer-phone").value.trim();
-  const reference = $("customer-reference").value.trim();
+  const reference = getReferenceValue();
   const button = $("submit-order");
+  const free = isFreeTrial(selectedPlan);
 
   clearError("order-error");
 
   if (!phone) {
-    showError("order-error", "Please enter your EcoCash phone number.");
+    showError("order-error", "Please enter your contact phone number.");
     return;
   }
 
   if (!/^[0-9]{4}$/.test(reference)) {
-    showError("order-error", "Your customer reference must contain exactly four digits.");
+    showError("order-error", "Please enter all four reference digits.");
     return;
   }
 
@@ -261,7 +361,9 @@ $("order-form").addEventListener("submit", async (event) => {
       result.payment ||
       null;
 
-    if (result.status === "payment_ready") {
+    if (free && result.status === "trial_requested") {
+      showView("trial-view");
+    } else if (result.status === "payment_ready") {
       if (currentPaymentSettings) {
         displayPaymentDetails(currentPaymentSettings);
       } else {
@@ -279,7 +381,9 @@ $("order-form").addEventListener("submit", async (event) => {
 
   } finally {
     button.disabled = false;
-    button.textContent = "Continue to Payment";
+    button.textContent = free
+      ? "Activate Free Trial"
+      : "Continue to Payment";
   }
 });
 
@@ -310,18 +414,13 @@ function displayPaymentDetails(settings) {
   $("payment-support").textContent =
     settings.support_contact || "Contact customer support";
 
-  const extraInstructions = $("admin-payment-instructions");
+  $("admin-payment-instructions").textContent =
+    settings.instructions || "";
 
-  if (extraInstructions) {
-    extraInstructions.textContent = settings.instructions || "";
-  }
-
-  const planName =
+  $("payment-plan-name").textContent =
     settings.plan_name ||
     settings.planName ||
     (selectedPlan ? getPlanName(selectedPlan) : "Selected Plan");
-
-  $("payment-plan-name").textContent = planName;
 
   showView("payment-view");
 }
@@ -372,10 +471,13 @@ $("receipt-form").addEventListener("submit", async (event) => {
     const formData = new FormData();
     formData.append("receipt", file);
 
-    await apiRequest(`/api/orders/${encodeURIComponent(currentOrderId)}/screenshot`, {
-      method: "POST",
-      body: formData
-    });
+    await apiRequest(
+      `/api/orders/${encodeURIComponent(currentOrderId)}/screenshot`,
+      {
+        method: "POST",
+        body: formData
+      }
+    );
 
     fileInput.value = "";
 
@@ -433,28 +535,59 @@ async function handleOrderStatus(status, orderData = {}) {
       break;
     }
 
+    case "trial_requested":
+      showView("trial-view");
+      break;
+
     case "payment_submitted":
       showView("review-view");
       break;
 
     case "payment_approved":
     case "awaiting_activation":
+      $("activation-view").querySelector(".eyebrow").textContent =
+        "PAYMENT APPROVED";
+
+      $("activation-view").querySelector("h2").textContent =
+        "Preparing Your Service";
+
+      $("activation-view").querySelector(".status-message").textContent =
+        "Your payment has been approved. Your service is awaiting manual activation.";
+
       showView("activation-view");
       break;
 
     case "activated":
       stopStatusPolling();
+
       $("success-order-id").textContent = currentOrderId || "";
+
+      if (orderData.is_free_trial || orderData.trial) {
+        $("success-heading").textContent = "Free Trial Activated!";
+        $("success-message").textContent =
+          "Your free trial has been successfully activated. Thank you for choosing Starlink to Cell.";
+      } else {
+        $("success-heading").textContent = "Payment & Activation Confirmed!";
+        $("success-message").textContent =
+          "Your order has been successfully activated. Thank you for choosing Starlink to Cell.";
+      }
+
       showView("success-view");
       break;
 
     case "rejected":
       stopStatusPolling();
 
-      const support =
-        currentPaymentSettings?.support_contact || "Please contact customer support.";
+      $("rejected-heading").textContent =
+        "Order Could Not Be Approved";
 
-      $("rejected-support").textContent = support;
+      $("rejected-message").textContent =
+        "Your request could not be approved. Please contact support for assistance.";
+
+      $("rejected-support").textContent =
+        currentPaymentSettings?.support_contact ||
+        "Please contact customer support.";
+
       showView("rejected-view");
       break;
 
@@ -502,7 +635,7 @@ function stopStatusPolling() {
 }
 
 /* ---------------------------
-   NAVIGATION BUTTONS
+   NAVIGATION
 ---------------------------- */
 
 $("cancel-order").addEventListener("click", () => {
@@ -527,6 +660,7 @@ $("return-plans").addEventListener("click", () => {
 ---------------------------- */
 
 async function startWebsite() {
+  setupReferenceBoxes();
   await loadPlans();
   await restoreExistingOrder();
 }
