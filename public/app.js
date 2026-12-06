@@ -532,4 +532,3 @@ async function startWebsite() {
 }
 
 document.addEventListener("DOMContentLoaded", startWebsite);
-                           
