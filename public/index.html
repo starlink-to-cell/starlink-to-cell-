@@ -1,1 +1,222 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07152e">
+  <meta name="description" content="Choose your Starlink to Cell data plan.">
+  <title>Starlink to Cell | Stay Connected</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Starlink to Cell home">
+      <span class="brand-icon">✦</span>
+      <span>STARLINK <small>TO CELL</small></span>
+    </a>
+    <span class="connection"><span class="live-dot"></span> CONNECTIVITY REIMAGINED</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-orbit">✦</div>
+      <p class="eyebrow">THE FUTURE OF CONNECTIVITY</p>
+      <h1>Stay Connected.<br><span>Beyond Limits.</span></h1>
+      <p class="hero-copy">
+        Explore our data plans and choose the connection that works for you.
+      </p>
+      <a href="#plans" class="primary-link">Explore data plans <span>↓</span></a>
+      <div class="hero-stats">
+        <div><strong>GLOBAL</strong><small>Connectivity vision</small></div>
+        <div><strong>FLEXIBLE</strong><small>Data packages</small></div>
+        <div><strong>24/7</strong><small>Online requests</small></div>
+      </div>
+    </section>
+
+    <section class="plans-section" id="plans">
+      <div class="section-heading">
+        <p class="eyebrow">CHOOSE YOUR PACKAGE</p>
+        <h2>Explore Data Plans</h2>
+        <p>Select a package to continue with your request.</p>
+      </div>
+
+      <div id="plans-grid" class="plans-grid">
+        <div class="loading-card">Loading available plans...</div>
+      </div>
+      <p id="plans-error" class="error-message" role="alert"></p>
+    </section>
+
+    <section class="steps-section">
+      <div class="section-heading">
+        <p class="eyebrow">SIMPLE PROCESS</p>
+        <h2>How It Works</h2>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card">
+          <span>01</span>
+          <h3>Choose a plan</h3>
+          <p>Select the data package you want.</p>
+        </article>
+        <article class="step-card">
+          <span>02</span>
+          <h3>Submit details</h3>
+          <p>Enter your mobile number and customer reference.</p>
+        </article>
+        <article class="step-card">
+          <span>03</span>
+          <h3>Pay with EcoCash</h3>
+          <p>Follow the payment details and upload your receipt.</p>
+        </article>
+        <article class="step-card">
+          <span>04</span>
+          <h3>Verification and activation</h3>
+          <p>Our team verifies your payment and manually processes activation.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="trust-section">
+      <div class="trust-symbol">◈</div>
+      <h2>Secure Payment Review</h2>
+      <p>Payments are manually checked before a data plan is marked as activated.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="brand footer-brand">
+      <span class="brand-icon">✦</span>
+      <span>STARLINK <small>TO CELL</small></span>
+    </div>
+    <p>Stay connected. Wherever life takes you.</p>
+    <p class="footer-small">© <span id="year"></span> Starlink to Cell. All rights reserved.</p>
+  </footer>
+
+  <!-- Customer details modal -->
+  <div class="modal hidden" id="details-modal" role="dialog"
+       aria-modal="true" aria-labelledby="details-title">
+    <div class="modal-card">
+      <button class="close-button" data-close="details-modal" aria-label="Close">×</button>
+      <p class="eyebrow">YOUR SELECTED PACKAGE</p>
+      <h2 id="details-title">Complete your request</h2>
+      <div id="selected-plan" class="selected-plan"></div>
+
+      <form id="order-form">
+        <label for="customer-phone">EcoCash mobile number</label>
+        <input id="customer-phone" name="phone" type="tel"
+               placeholder="e.g. 0771234567" required maxlength="20"
+               autocomplete="tel">
+
+        <label for="customer-reference">Four-digit customer reference</label>
+        <input id="customer-reference" name="reference" type="text"
+               inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+               placeholder="Enter 4 digits" required>
+        <p class="field-help">This is your customer request identifier.</p>
+
+        <p id="order-error" class="error-message" role="alert"></p>
+        <button class="primary-button" id="order-submit" type="submit">
+          Submit request
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order processing -->
+  <section class="full-screen-panel hidden" id="processing-panel">
+    <div class="status-card">
+      <div class="spinner"></div>
+      <p class="eyebrow">REQUEST RECEIVED</p>
+      <h2>Processing Your Request</h2>
+      <p>Your request has been received. Please wait while we prepare your payment details.</p>
+      <p class="order-display" id="processing-order"></p>
+      <p id="processing-status" class="status-message">Checking request status...</p>
+    </div>
+  </section>
+
+  <!-- EcoCash payment page -->
+  <section class="full-screen-panel hidden" id="payment-panel">
+    <div class="payment-card">
+      <p class="eyebrow">PAYMENT INSTRUCTIONS</p>
+      <h2>Complete Your Payment</h2>
+      <p class="muted">Use the EcoCash details below to make your payment.</p>
+
+      <div class="payment-detail">
+        <span>Payment method</span>
+        <strong>EcoCash</strong>
+      </div>
+      <div class="payment-detail">
+        <span>Receiving number</span>
+        <strong id="pay-number">Loading...</strong>
+      </div>
+      <div class="payment-detail">
+        <span>Account name</span>
+        <strong id="pay-name">Loading...</strong>
+      </div>
+      <div class="amount-box">
+        <span>AMOUNT TO PAY</span>
+        <strong id="pay-amount">Loading...</strong>
+      </div>
+
+      <div class="instructions">
+        <h3>How to pay</h3>
+        <ol>
+          <li>Send the exact payment amount via EcoCash to the receiving number displayed above.</li>
+          <li>Confirm the recipient's account name before making payment.</li>
+          <li>Take a screenshot of your EcoCash payment confirmation message.</li>
+          <li>Upload the screenshot below and click Submit Screenshot.</li>
+        </ol>
+      </div>
+
+      <form id="receipt-form">
+        <label for="receipt-file">Upload payment screenshot</label>
+        <input id="receipt-file" type="file"
+               accept="image/jpeg,image/png,application/pdf" required>
+        <p class="field-help">Accepted formats: JPG, PNG or PDF. Maximum size: 5 MB.</p>
+        <p id="receipt-error" class="error-message" role="alert"></p>
+        <button class="primary-button" id="receipt-submit" type="submit">
+          Submit Screenshot
+        </button>
+      </form>
+      <p class="support-line" id="support-contact"></p>
+    </div>
+  </section>
+
+  <!-- Under review -->
+  <section class="full-screen-panel hidden" id="review-panel">
+    <div class="status-card">
+      <div class="review-icon">◷</div>
+      <p class="eyebrow">PAYMENT SUBMITTED</p>
+      <h2>Payment Under Review</h2>
+      <p>Your screenshot has been received. Our team will verify the payment before proceeding with activation.</p>
+      <p class="status-message">Please wait. Do not submit another payment screenshot.</p>
+      <p class="order-display" id="review-order"></p>
+    </div>
+  </section>
+
+  <!-- Manual activation pending -->
+  <section class="full-screen-panel hidden" id="activation-panel">
+    <div class="status-card">
+      <div class="review-icon">◷</div>
+      <p class="eyebrow">PAYMENT VERIFIED</p>
+      <h2>Activation in Progress</h2>
+      <p>Your payment has been verified. Our team is processing your data plan activation.</p>
+      <p class="status-message">You will receive a confirmation once activation is complete.</p>
+    </div>
+  </section>
+
+  <!-- Final success: intentionally no navigation buttons -->
+  <section class="full-screen-panel hidden" id="success-panel">
+    <div class="status-card success-card">
+      <div class="success-icon">✓</div>
+      <p class="eyebrow">ACTIVATION CONFIRMED</p>
+      <h2>PAYMENT SUCCESSFUL!</h2>
+      <p>Your Starlink to Cell data plan has been activated.</p>
+      <p>You will receive an SMS shortly once your request is fully processed.</p>
+      <p class="thank-you">Thank you for choosing Starlink to Cell!</p>
+    </div>
+  </section>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
+
