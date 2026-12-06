@@ -1,1 +1,19 @@
-
+{
+  "name": "starlink-to-cell",
+  "version": "1.0.0",
+  "description": "Starlink to Cell data plans and payment system",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.5.0",
+    "multer": "^2.0.0",
+    "node-telegram-bot-api": "^0.66.0"
+  }
+}
