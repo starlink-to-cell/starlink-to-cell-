@@ -2,22 +2,19 @@ require("dotenv").config();
 
 const express = require("express");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
-const multer = require("multer");
 const { Pool } = require("pg");
 const TelegramBot = require("node-telegram-bot-api");
-const crypto = require("crypto");
+const rateLimit = require("express-rate-limit");
+const multer = require("multer");
 const path = require("path");
+const crypto = require("crypto");
 
-// ======================================================
+// =====================================================
 // CONFIGURATION
-// ======================================================
+// =====================================================
 
 const app = express();
-
-const PORT = process.env.PORT || 3000;
-const ADMIN_ID = String(process.env.TELEGRAM_ADMIN_ID || "");
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+const PORT = process.env.PORT || 10000;
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -27,43 +24,29 @@ const pool = new Pool({
       : false,
 });
 
-const bot = BOT_TOKEN
-  ? new TelegramBot(BOT_TOKEN, { polling: true })
-  : null;
+const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const ADMIN_ID = String(process.env.TELEGRAM_ADMIN_ID || "");
 
-if (bot) {
-  bot.on("polling_error", (error) => {
-    console.error("Telegram polling error:", error.message);
-  });
-}
+let bot = null;
 
-// ======================================================
-// SECURITY AND MIDDLEWARE
-// ======================================================
+// =====================================================
+// MIDDLEWARE
+// =====================================================
 
 app.use(
   helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "blob:"],
-        connectSrc: ["'self'"],
-        objectSrc: ["'none'"],
-        upgradeInsecureRequests: null,
-      },
-    },
+    contentSecurityPolicy: false,
   })
 );
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use(
+  "/api/",
   rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 100,
+    limit: 150,
     standardHeaders: "draft-7",
     legacyHeaders: false,
   })
@@ -71,16 +54,16 @@ app.use(
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// ======================================================
+// =====================================================
 // FILE UPLOAD CONFIGURATION
-// ======================================================
+// =====================================================
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024,
   },
-  fileFilter: (req, file, callback) => {
+  fileFilter: (req, file, cb) => {
     const allowed = [
       "image/jpeg",
       "image/png",
@@ -88,26 +71,27 @@ const upload = multer({
     ];
 
     if (!allowed.includes(file.mimetype)) {
-      return callback(
-        new Error("Only JPG, PNG and PDF files are allowed.")
+      return cb(
+        new Error("Only JPG, PNG, and PDF files are allowed.")
       );
     }
 
-    callback(null, true);
+    cb(null, true);
   },
 });
 
-// ======================================================
+// =====================================================
 // DEFAULT PLANS
-// ======================================================
+// =====================================================
 
-const defaultPlans = [
+const DEFAULT_PLANS = [
   {
     name: "5GB",
     data_amount: "5GB",
     validity: "2 days",
     price: 0,
     currency: "USD",
+    active: true,
   },
   {
     name: "15GB",
@@ -115,6 +99,7 @@ const defaultPlans = [
     validity: "7 days",
     price: 0.99,
     currency: "USD",
+    active: true,
   },
   {
     name: "35GB",
@@ -122,6 +107,7 @@ const defaultPlans = [
     validity: "14 days",
     price: 1.99,
     currency: "USD",
+    active: true,
   },
   {
     name: "50GB",
@@ -129,6 +115,7 @@ const defaultPlans = [
     validity: "21 days",
     price: 2.99,
     currency: "USD",
+    active: true,
   },
   {
     name: "Monthly Unlimited",
@@ -136,79 +123,119 @@ const defaultPlans = [
     validity: "30 days",
     price: 3.99,
     currency: "USD",
+    active: true,
   },
 ];
 
-// ======================================================
+// =====================================================
 // DATABASE INITIALIZATION
-// ======================================================
+// =====================================================
 
 async function initializeDatabase() {
+  // Plans table
   await pool.query(`
     CREATE TABLE IF NOT EXISTS plans (
       id SERIAL PRIMARY KEY,
-      name VARCHAR(100) NOT NULL,
-      data_amount VARCHAR(50) NOT NULL,
-      validity VARCHAR(50) NOT NULL,
+      name TEXT NOT NULL,
+      data_amount TEXT NOT NULL,
+      validity TEXT NOT NULL,
       price NUMERIC(12,2) NOT NULL DEFAULT 0,
-      currency VARCHAR(10) NOT NULL DEFAULT 'USD',
+      currency TEXT NOT NULL DEFAULT 'USD',
       active BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
 
+  // Settings table
   await pool.query(`
     CREATE TABLE IF NOT EXISTS settings (
-      key VARCHAR(100) PRIMARY KEY,
-      value JSONB NOT NULL DEFAULT '{}'::jsonb,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      key TEXT PRIMARY KEY,
+      value JSONB
     )
   `);
 
-await pool.query(`
-  ALTER TABLE settings
-  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-`);
-  
+  // Orders table
   await pool.query(`
     CREATE TABLE IF NOT EXISTS orders (
       id UUID PRIMARY KEY,
-      phone VARCHAR(50) NOT NULL,
-      reference VARCHAR(4) NOT NULL,
-      plan_id INTEGER REFERENCES plans(id),
-      plan_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
-      payment_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
-      status VARCHAR(50) NOT NULL DEFAULT 'payment_ready',
+      phone TEXT NOT NULL,
+      reference TEXT NOT NULL,
+      plan_id INTEGER,
+      plan_snapshot JSONB,
+      payment_snapshot JSONB,
+      status TEXT NOT NULL DEFAULT 'pending_payment',
       receipt BYTEA,
-      receipt_mimetype VARCHAR(100),
-      receipt_name VARCHAR(255),
-      receipt_uploaded_at TIMESTAMP,
-      activation_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+      receipt_mimetype TEXT,
+      receipt_name TEXT,
+      uploaded_at TIMESTAMP,
+      activation_confirmed BOOLEAN DEFAULT FALSE,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
 
-  // Add columns safely for existing databases.
+  // ===================================================
+  // MIGRATIONS FOR EXISTING DATABASES
+  // ===================================================
 
   await pool.query(`
     ALTER TABLE plans
-    ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE
+    ADD COLUMN IF NOT EXISTS name TEXT
   `);
 
   await pool.query(`
     ALTER TABLE plans
-    ADD COLUMN IF NOT EXISTS currency VARCHAR(10) NOT NULL DEFAULT 'USD'
+    ADD COLUMN IF NOT EXISTS data_amount TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE plans
+    ADD COLUMN IF NOT EXISTS validity TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE plans
+    ADD COLUMN IF NOT EXISTS price NUMERIC(12,2) DEFAULT 0
+  `);
+
+  await pool.query(`
+    ALTER TABLE plans
+    ADD COLUMN IF NOT EXISTS currency TEXT DEFAULT 'USD'
+  `);
+
+  await pool.query(`
+    ALTER TABLE plans
+    ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT TRUE
   `);
 
   await pool.query(`
     ALTER TABLE orders
-    ADD COLUMN IF NOT EXISTS plan_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb
+    ADD COLUMN IF NOT EXISTS phone TEXT
   `);
 
   await pool.query(`
     ALTER TABLE orders
-    ADD COLUMN IF NOT EXISTS payment_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb
+    ADD COLUMN IF NOT EXISTS reference TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS plan_id INTEGER
+  `);
+
+  await pool.query(`
+    ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS plan_snapshot JSONB
+  `);
+
+  await pool.query(`
+    ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS payment_snapshot JSONB
+  `);
+
+  await pool.query(`
+    ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending_payment'
   `);
 
   await pool.query(`
@@ -218,22 +245,27 @@ await pool.query(`
 
   await pool.query(`
     ALTER TABLE orders
-    ADD COLUMN IF NOT EXISTS receipt_mimetype VARCHAR(100)
+    ADD COLUMN IF NOT EXISTS receipt_mimetype TEXT
   `);
 
   await pool.query(`
     ALTER TABLE orders
-    ADD COLUMN IF NOT EXISTS receipt_name VARCHAR(255)
+    ADD COLUMN IF NOT EXISTS receipt_name TEXT
   `);
 
   await pool.query(`
     ALTER TABLE orders
-    ADD COLUMN IF NOT EXISTS receipt_uploaded_at TIMESTAMP
+    ADD COLUMN IF NOT EXISTS uploaded_at TIMESTAMP
   `);
 
   await pool.query(`
     ALTER TABLE orders
-    ADD COLUMN IF NOT EXISTS activation_confirmed BOOLEAN NOT NULL DEFAULT FALSE
+    ADD COLUMN IF NOT EXISTS activation_confirmed BOOLEAN DEFAULT FALSE
+  `);
+
+  await pool.query(`
+    ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   `);
 
   await pool.query(`
@@ -241,141 +273,238 @@ await pool.query(`
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   `);
 
-  // Seed default plans only when the plan name does not exist.
+  // Ensure the settings table has the required columns.
+  // Payment settings are saved without depending on updated_at.
+  await pool.query(`
+    ALTER TABLE settings
+    ADD COLUMN IF NOT EXISTS value JSONB
+  `);
 
-  for (const plan of defaultPlans) {
-    await pool.query(
-      `
-      INSERT INTO plans
-        (name, data_amount, validity, price, currency)
-      SELECT
-        $1::varchar(100),
-        $2::varchar(50),
-        $3::varchar(50),
-        $4::numeric(12,2),
-        $5::varchar(10)
-      WHERE NOT EXISTS (
-        SELECT 1 FROM plans
-        WHERE name = $1::varchar(100)
-      )
-      `,
-      [
-        plan.name,
-        plan.data_amount,
-        plan.validity,
-        plan.price,
-        plan.currency,
-      ]
-    );
-  }
-
-  // Default payment settings.
-
-  const defaultPaymentSettings = {
-    method: "EcoCash",
-    number: "",
-    account_name: "",
-    currency: "USD",
-    amount_override: null,
-    support: "",
-    instructions: "",
-  };
-
-  await pool.query(
-    `
-    INSERT INTO settings (key, value)
-    VALUES ('payment', $1::jsonb)
-    ON CONFLICT (key) DO NOTHING
-    `,
-    [JSON.stringify(defaultPaymentSettings)]
+  // Seed plans only if the plans table is empty.
+  const result = await pool.query(
+    "SELECT COUNT(*) FROM plans"
   );
+
+  if (Number(result.rows[0].count) === 0) {
+    for (const plan of DEFAULT_PLANS) {
+      await pool.query(
+        `
+        INSERT INTO plans
+        (name, data_amount, validity, price, currency, active)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        `,
+        [
+          plan.name,
+          plan.data_amount,
+          plan.validity,
+          plan.price,
+          plan.currency,
+          plan.active,
+        ]
+      );
+    }
+  }
 
   console.log("Database initialized successfully.");
 }
 
-// ======================================================
-// HELPER FUNCTIONS
-// ======================================================
+// =====================================================
+// PAYMENT SETTINGS
+// =====================================================
 
-function isAdmin(userId) {
-  return ADMIN_ID && String(userId) === ADMIN_ID;
-}
-
-function validUuid(value) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    String(value)
-  );
-}
+const DEFAULT_PAYMENT_SETTINGS = {
+  number: "",
+  name: "",
+  globalAmount: null,
+  currency: "USD",
+  support: "",
+  instructions: "Please upload your payment confirmation screenshot after completing payment.",
+};
 
 async function getPaymentSettings() {
   const result = await pool.query(
     "SELECT value FROM settings WHERE key = 'payment'"
   );
 
-  return result.rows[0]?.value || {};
+  if (result.rows.length === 0) {
+    return { ...DEFAULT_PAYMENT_SETTINGS };
+  }
+
+  return {
+    ...DEFAULT_PAYMENT_SETTINGS,
+    ...(result.rows[0].value || {}),
+  };
 }
+
+// IMPORTANT:
+// This function does NOT use updated_at.
+// This fixes the existing database error.
 
 async function savePaymentSettings(settings) {
   await pool.query(
     `
-    INSERT INTO settings (key, value, updated_at)
-    VALUES ('payment', $1::jsonb, NOW())
+    INSERT INTO settings (key, value)
+    VALUES ('payment', $1::jsonb)
     ON CONFLICT (key)
-    DO UPDATE SET
-      value = EXCLUDED.value,
-      updated_at = NOW()
+    DO UPDATE SET value = EXCLUDED.value
     `,
     [JSON.stringify(settings)]
   );
 }
 
-async function notifyAdmin(message, options = {}) {
+// =====================================================
+// TELEGRAM HELPERS
+// =====================================================
+
+function isAdmin(msg) {
+  return (
+    msg &&
+    msg.from &&
+    String(msg.from.id) === ADMIN_ID &&
+    msg.chat &&
+    msg.chat.type === "private"
+  );
+}
+
+async function sendAdminMessage(message, options = {}) {
   if (!bot || !ADMIN_ID) {
-    console.error("Telegram notification skipped: bot or admin ID missing.");
+    console.log("Telegram admin notification skipped:", message);
     return;
   }
 
   try {
     await bot.sendMessage(ADMIN_ID, message, options);
   } catch (error) {
-    console.error("Telegram notification failed:", error.message);
+    console.error("Telegram notification error:", error.message);
   }
 }
 
-function paymentInstructions(settings) {
-  let message = `💳 PAYMENT DETAILS
+async function sendOrderStatus(orderId, status) {
+  try {
+    const result = await pool.query(
+      "SELECT id, status FROM orders WHERE id = $1",
+      [orderId]
+    );
 
-Method: ${settings.method || "EcoCash"}
-Number: ${settings.number}
-Account Name: ${settings.account_name}
-Amount: ${settings.amount} ${settings.currency}
-
-${settings.instructions || ""}`;
-
-  if (settings.support) {
-    message += `\n\nSupport: ${settings.support}`;
+    return result.rows[0] || null;
+  } catch (error) {
+    console.error("Order status error:", error.message);
+    return null;
   }
-
-  return message;
 }
 
-// ======================================================
-// TELEGRAM ADMIN COMMANDS
-// ======================================================
+function formatMoney(amount, currency) {
+  return `${currency} ${Number(amount).toFixed(2)}`;
+}
 
-if (bot) {
+// =====================================================
+// ORDER HELPERS
+// =====================================================
+
+async function getOrder(orderId) {
+  const result = await pool.query(
+    "SELECT * FROM orders WHERE id = $1",
+    [orderId]
+  );
+
+  return result.rows[0] || null;
+}
+
+async function notifyAdminAboutOrder(order, isFree = false) {
+  if (!bot || !ADMIN_ID) return;
+
+  const plan = order.plan_snapshot || {};
+
+  const message = [
+    isFree
+      ? "🆓 NEW FREE TRIAL REQUEST"
+      : "🛒 NEW CUSTOMER ORDER",
+    "",
+    `Order ID: ${order.id}`,
+    `Plan: ${plan.name || "Unknown"}`,
+    `Data: ${plan.data_amount || "Unknown"}`,
+    `Validity: ${plan.validity || "Unknown"}`,
+    `Customer phone: ${order.phone}`,
+    `Internal customer reference: ${order.reference}`,
+    "",
+    isFree
+      ? "Manually activate the customer's plan before confirming below."
+      : "Waiting for customer payment screenshot.",
+  ].join("\n");
+
+  const keyboard = isFree
+    ? {
+        inline_keyboard: [
+          [
+            {
+              text: "✅ Confirm Activation",
+              callback_data: `activate_trial:${order.id}`,
+            },
+            {
+              text: "❌ Reject",
+              callback_data: `reject_trial:${order.id}`,
+            },
+          ],
+        ],
+      }
+    : undefined;
+
+  await sendAdminMessage(message, {
+    reply_markup: keyboard,
+  });
+}
+
+// =====================================================
+// TELEGRAM BOT INITIALIZATION
+// =====================================================
+
+function initializeTelegramBot() {
+  if (!TELEGRAM_TOKEN) {
+    console.log("Telegram bot token not configured.");
+    return;
+  }
+
+  if (!ADMIN_ID) {
+    console.log("Telegram admin ID not configured.");
+    return;
+  }
+
+  bot = new TelegramBot(TELEGRAM_TOKEN, {
+    polling: true,
+  });
+
+  bot.on("polling_error", (error) => {
+    console.error("Telegram polling error:", error.message);
+
+    if (error.message.includes("409 Conflict")) {
+      console.error(
+        "Another process is using this bot token. Stop other bot instances."
+      );
+    }
+  });
+
+  bot.on("error", (error) => {
+    console.error("Telegram bot error:", error.message);
+  });
+
+  console.log("Telegram bot initialized.");
+
+  // ===================================================
+  // /START
+  // ===================================================
+
   bot.onText(/^\/start$/, async (msg) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
-    bot.sendMessage(
-      msg.chat.id,
-      `🚀 STARLINK TO CELL ADMIN PANEL
+    const message = `
+🚀 STARLINK TO CELL ADMIN PANEL
 
 Available commands:
 
 /pending - View pending orders
 /plans - View all plans
 /payment - View payment settings
+
 /setnumber NUMBER - Set EcoCash number
 /setname NAME - Set account name
 /setamount AMOUNT - Set global payment amount
@@ -384,138 +513,151 @@ Available commands:
 /setsupport CONTACT - Set support contact
 /setinstructions TEXT - Set payment instructions
 
-Plan management:
+/price ID AMOUNT - Change plan price
+/planname ID NAME - Change plan name
+/plandata ID DATA - Change data amount
+/planvalidity ID DAYS - Change validity
+/planactive ID on - Activate a plan
+/planactive ID off - Deactivate a plan
 
-/price PLAN_ID AMOUNT
-/planname PLAN_ID NAME
-/plandata PLAN_ID DATA
-/planvalidity PLAN_ID TEXT
-/planactive PLAN_ID on
-/planactive PLAN_ID off
+/sales - View sales and order statistics
 
-/sales - View sales summary`
-    );
+⚠️ Payment verification and plan activation must be done manually.
+`;
+
+    await bot.sendMessage(msg.chat.id, message);
   });
 
-  // ----------------------------------------------------
-  // PENDING ORDERS
-  // ----------------------------------------------------
+  // ===================================================
+  // /PENDING
+  // ===================================================
 
   bot.onText(/^\/pending$/, async (msg) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     try {
-      const result = await pool.query(`
-        SELECT id, phone, reference, status, plan_snapshot, created_at
+      const result = await pool.query(
+        `
+        SELECT id, phone, reference, plan_snapshot,
+               status, created_at
         FROM orders
         WHERE status IN (
-          'trial_requested',
-          'payment_ready',
+          'pending_payment',
           'payment_submitted',
           'payment_approved',
-          'awaiting_activation'
+          'trial_pending'
         )
         ORDER BY created_at DESC
-        LIMIT 30
-      `);
+        LIMIT 20
+        `
+      );
 
-      if (!result.rows.length) {
-        return bot.sendMessage(msg.chat.id, "No pending orders.");
+      if (result.rows.length === 0) {
+        return bot.sendMessage(
+          msg.chat.id,
+          "There are no pending orders."
+        );
       }
 
       for (const order of result.rows) {
         const plan = order.plan_snapshot || {};
 
-        await bot.sendMessage(
-          msg.chat.id,
-          `📦 ORDER
+        const message = `
+📦 ORDER
 
 ID: ${order.id}
-Phone: ${order.phone}
-Customer reference: ${order.reference}
 Plan: ${plan.name || "Unknown"}
+Phone: ${order.phone}
+Reference: ${order.reference}
 Status: ${order.status}
-Created: ${order.created_at}`
-        );
+`;
+
+        await bot.sendMessage(msg.chat.id, message);
       }
     } catch (error) {
       console.error(error);
-      bot.sendMessage(msg.chat.id, "Could not retrieve pending orders.");
+      bot.sendMessage(msg.chat.id, "Could not retrieve orders.");
     }
   });
 
-  // ----------------------------------------------------
-  // VIEW PLANS
-  // ----------------------------------------------------
+  // ===================================================
+  // /PLANS
+  // ===================================================
 
   bot.onText(/^\/plans$/, async (msg) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     try {
       const result = await pool.query(
         "SELECT * FROM plans ORDER BY id ASC"
       );
 
-      if (!result.rows.length) {
+      if (result.rows.length === 0) {
         return bot.sendMessage(msg.chat.id, "No plans found.");
       }
 
+      let message = "📋 AVAILABLE PLANS\n\n";
+
       for (const plan of result.rows) {
-        await bot.sendMessage(
-          msg.chat.id,
-          `PLAN ID: ${plan.id}
+        message += `
+ID: ${plan.id}
 Name: ${plan.name}
 Data: ${plan.data_amount}
 Validity: ${plan.validity}
-Price: ${plan.price} ${plan.currency}
-Active: ${plan.active ? "Yes" : "No"}`
-        );
+Price: ${plan.currency} ${Number(plan.price).toFixed(2)}
+Status: ${plan.active ? "Active" : "Inactive"}
+
+`;
       }
+
+      await bot.sendMessage(msg.chat.id, message);
     } catch (error) {
       console.error(error);
-      bot.sendMessage(msg.chat.id, "Unable to retrieve plans.");
+      bot.sendMessage(msg.chat.id, "Could not retrieve plans.");
     }
   });
 
-  // ----------------------------------------------------
-  // VIEW PAYMENT SETTINGS
-  // ----------------------------------------------------
+  // ===================================================
+  // /PAYMENT
+  // ===================================================
 
   bot.onText(/^\/payment$/, async (msg) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     try {
       const settings = await getPaymentSettings();
 
-      bot.sendMessage(
-        msg.chat.id,
-        `💳 PAYMENT SETTINGS
+      const amount =
+        settings.globalAmount === null
+          ? "Individual plan prices"
+          : `${settings.currency} ${settings.globalAmount}`;
 
-Method: ${settings.method || ""}
-Number: ${settings.number || "Not set"}
-Account name: ${settings.account_name || "Not set"}
-Currency: ${settings.currency || "USD"}
-Amount override: ${
-          settings.amount_override === null ||
-          settings.amount_override === undefined
-            ? "OFF"
-            : settings.amount_override
-        }
+      const message = `
+💳 PAYMENT SETTINGS
+
+EcoCash Number: ${settings.number || "Not set"}
+Account Name: ${settings.name || "Not set"}
+Global Amount: ${amount}
+Currency: ${settings.currency}
 Support: ${settings.support || "Not set"}
-Instructions: ${settings.instructions || "Not set"}`
-      );
+
+Payment Instructions:
+${settings.instructions}
+`;
+
+      await bot.sendMessage(msg.chat.id, message);
     } catch (error) {
       console.error(error);
-      bot.sendMessage(msg.chat.id, "Unable to retrieve payment settings.");
+      bot.sendMessage(msg.chat.id, "Could not load payment settings.");
     }
   });
 
-  // ----------------------------------------------------
-  // SET PAYMENT NUMBER
-  // ----------------------------------------------------
+  // ===================================================
+  // PAYMENT SETTING COMMANDS
+  // ===================================================
 
   bot.onText(/^\/setnumber\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const settings = await getPaymentSettings();
     settings.number = match[1].trim();
@@ -525,74 +667,69 @@ Instructions: ${settings.instructions || "Not set"}`
     bot.sendMessage(msg.chat.id, "✅ EcoCash number updated.");
   });
 
-  // ----------------------------------------------------
-  // SET ACCOUNT NAME
-  // ----------------------------------------------------
-
   bot.onText(/^\/setname\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const settings = await getPaymentSettings();
-    settings.account_name = match[1].trim();
+    settings.name = match[1].trim();
 
     await savePaymentSettings(settings);
 
     bot.sendMessage(msg.chat.id, "✅ Account name updated.");
   });
 
-  // ----------------------------------------------------
-  // SET PAYMENT AMOUNT
-  // ----------------------------------------------------
-
   bot.onText(/^\/setamount\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
-    const settings = await getPaymentSettings();
     const value = match[1].trim().toLowerCase();
+    const settings = await getPaymentSettings();
 
     if (value === "off") {
-      settings.amount_override = null;
-    } else {
-      const amount = Number(value);
+      settings.globalAmount = null;
 
-      if (!Number.isFinite(amount) || amount < 0) {
-        return bot.sendMessage(msg.chat.id, "Invalid amount.");
-      }
+      await savePaymentSettings(settings);
 
-      settings.amount_override = amount;
+      return bot.sendMessage(
+        msg.chat.id,
+        "✅ Global amount disabled. Individual plan prices will be used."
+      );
     }
+
+    const amount = Number(value);
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      return bot.sendMessage(
+        msg.chat.id,
+        "Enter a valid amount. Example: /setamount 2.50"
+      );
+    }
+
+    settings.globalAmount = amount;
 
     await savePaymentSettings(settings);
 
     bot.sendMessage(
       msg.chat.id,
-      settings.amount_override === null
-        ? "✅ Global amount override disabled. Plan prices will be used."
-        : `✅ Global payment amount set to ${settings.amount_override}.`
+      `✅ Global payment amount set to ${settings.currency} ${amount.toFixed(2)}.`
     );
   });
 
-  // ----------------------------------------------------
-  // SET CURRENCY
-  // ----------------------------------------------------
-
-  bot.onText(/^\/setcurrency\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+  bot.onText(/^\/setcurrency\s+([A-Za-z]{3})$/i, async (msg, match) => {
+    if (!isAdmin(msg)) return;
 
     const settings = await getPaymentSettings();
-    settings.currency = match[1].trim().toUpperCase();
+    settings.currency = match[1].toUpperCase();
 
     await savePaymentSettings(settings);
 
-    bot.sendMessage(msg.chat.id, "✅ Currency updated.");
+    bot.sendMessage(
+      msg.chat.id,
+      `✅ Currency updated to ${settings.currency}.`
+    );
   });
 
-  // ----------------------------------------------------
-  // SET SUPPORT CONTACT
-  // ----------------------------------------------------
-
   bot.onText(/^\/setsupport\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const settings = await getPaymentSettings();
     settings.support = match[1].trim();
@@ -602,36 +739,23 @@ Instructions: ${settings.instructions || "Not set"}`
     bot.sendMessage(msg.chat.id, "✅ Support contact updated.");
   });
 
-  // ----------------------------------------------------
-  // SET PAYMENT INSTRUCTIONS
-  // ----------------------------------------------------
-
   bot.onText(/^\/setinstructions\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
-
-    const instructions = match[1].trim();
-
-    if (/\breference\b|\bref\s*(number|no)\b/i.test(instructions)) {
-      return bot.sendMessage(
-        msg.chat.id,
-        "Please remove reference-number wording from the payment instructions."
-      );
-    }
+    if (!isAdmin(msg)) return;
 
     const settings = await getPaymentSettings();
-    settings.instructions = instructions;
+    settings.instructions = match[1].trim();
 
     await savePaymentSettings(settings);
 
     bot.sendMessage(msg.chat.id, "✅ Payment instructions updated.");
   });
 
-  // ----------------------------------------------------
-  // CHANGE PLAN PRICE
-  // ----------------------------------------------------
+  // ===================================================
+  // PLAN MANAGEMENT COMMANDS
+  // ===================================================
 
   bot.onText(/^\/price\s+(\d+)\s+([\d.]+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const id = Number(match[1]);
     const price = Number(match[2]);
@@ -648,17 +772,13 @@ Instructions: ${settings.instructions || "Not set"}`
     bot.sendMessage(
       msg.chat.id,
       result.rowCount
-        ? `✅ Plan ${id} price updated to ${price}.`
+        ? `✅ Plan ${id} price updated.`
         : "Plan not found."
     );
   });
 
-  // ----------------------------------------------------
-  // CHANGE PLAN NAME
-  // ----------------------------------------------------
-
   bot.onText(/^\/planname\s+(\d+)\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const result = await pool.query(
       "UPDATE plans SET name = $1 WHERE id = $2",
@@ -671,12 +791,8 @@ Instructions: ${settings.instructions || "Not set"}`
     );
   });
 
-  // ----------------------------------------------------
-  // CHANGE PLAN DATA
-  // ----------------------------------------------------
-
   bot.onText(/^\/plandata\s+(\d+)\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const result = await pool.query(
       "UPDATE plans SET data_amount = $1 WHERE id = $2",
@@ -689,12 +805,8 @@ Instructions: ${settings.instructions || "Not set"}`
     );
   });
 
-  // ----------------------------------------------------
-  // CHANGE PLAN VALIDITY
-  // ----------------------------------------------------
-
   bot.onText(/^\/planvalidity\s+(\d+)\s+(.+)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const result = await pool.query(
       "UPDATE plans SET validity = $1 WHERE id = $2",
@@ -707,12 +819,8 @@ Instructions: ${settings.instructions || "Not set"}`
     );
   });
 
-  // ----------------------------------------------------
-  // ACTIVATE OR DEACTIVATE PLAN
-  // ----------------------------------------------------
-
   bot.onText(/^\/planactive\s+(\d+)\s+(on|off)$/i, async (msg, match) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     const active = match[2].toLowerCase() === "on";
 
@@ -729,70 +837,319 @@ Instructions: ${settings.instructions || "Not set"}`
     );
   });
 
-  // ----------------------------------------------------
-  // SALES SUMMARY
-  // ----------------------------------------------------
+  // ===================================================
+  // SALES STATISTICS
+  // ===================================================
 
   bot.onText(/^\/sales$/, async (msg) => {
-    if (!isAdmin(msg.from.id)) return;
+    if (!isAdmin(msg)) return;
 
     try {
       const result = await pool.query(`
         SELECT
-          COUNT(*) AS total_orders,
+          COUNT(*) AS total,
           COUNT(*) FILTER (WHERE status = 'activated') AS activated,
-          COUNT(*) FILTER (WHERE status = 'rejected') AS rejected
+          COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
+          COUNT(*) FILTER (
+            WHERE status IN (
+              'pending_payment',
+              'payment_submitted',
+              'payment_approved',
+              'trial_pending'
+            )
+          ) AS pending
         FROM orders
       `);
 
       const stats = result.rows[0];
 
-      bot.sendMessage(
-        msg.chat.id,
-        `📊 SALES SUMMARY
+      const message = `
+📊 ORDER STATISTICS
 
-Total orders: ${stats.total_orders}
-Activated orders: ${stats.activated}
-Rejected orders: ${stats.rejected}`
-      );
+Total Orders: ${stats.total}
+Activated: ${stats.activated}
+Rejected: ${stats.rejected}
+Pending: ${stats.pending}
+`;
+
+      await bot.sendMessage(msg.chat.id, message);
     } catch (error) {
       console.error(error);
-      bot.sendMessage(msg.chat.id, "Unable to retrieve sales summary.");
+      bot.sendMessage(msg.chat.id, "Could not retrieve statistics.");
+    }
+  });
+
+  // ===================================================
+  // TELEGRAM CALLBACKS
+  // ===================================================
+
+  bot.on("callback_query", async (query) => {
+    try {
+      if (
+        !query.from ||
+        String(query.from.id) !== ADMIN_ID ||
+        query.message?.chat?.type !== "private"
+      ) {
+        return bot.answerCallbackQuery(query.id, {
+          text: "Unauthorized.",
+          show_alert: true,
+        });
+      }
+
+      const [action, orderId] = query.data.split(":");
+
+      const order = await getOrder(orderId);
+
+      if (!order) {
+        return bot.answerCallbackQuery(query.id, {
+          text: "Order not found.",
+          show_alert: true,
+        });
+      }
+
+      // -----------------------------------------------
+      // APPROVE PAYMENT
+      // -----------------------------------------------
+
+      if (action === "approve") {
+        if (order.status !== "payment_submitted") {
+          return bot.answerCallbackQuery(query.id, {
+            text: "This order is no longer awaiting verification.",
+            show_alert: true,
+          });
+        }
+
+        await pool.query(
+          `
+          UPDATE orders
+          SET status = 'payment_approved',
+              updated_at = NOW()
+          WHERE id = $1
+          `,
+          [orderId]
+        );
+
+        await bot.sendMessage(
+          query.message.chat.id,
+          `
+✅ PAYMENT APPROVED
+
+Order: ${orderId}
+
+Please manually activate the customer's plan outside this system.
+
+After activation, press the confirmation button below.
+`,
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  {
+                    text: "✅ Confirm Plan Activated",
+                    callback_data: `activate:${orderId}`,
+                  },
+                ],
+              ],
+            },
+          }
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Payment approved.",
+        });
+      }
+
+      // -----------------------------------------------
+      // REJECT PAYMENT
+      // -----------------------------------------------
+
+      else if (action === "reject") {
+        await pool.query(
+          `
+          UPDATE orders
+          SET status = 'rejected',
+              updated_at = NOW()
+          WHERE id = $1
+          `,
+          [orderId]
+        );
+
+        await bot.sendMessage(
+          query.message.chat.id,
+          `❌ Order ${orderId} has been rejected.`
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Order rejected.",
+        });
+      }
+
+      // -----------------------------------------------
+      // CONFIRM PAID PLAN ACTIVATION
+      // -----------------------------------------------
+
+      else if (action === "activate") {
+        if (order.status !== "payment_approved") {
+          return bot.answerCallbackQuery(query.id, {
+            text: "Payment must be approved first.",
+            show_alert: true,
+          });
+        }
+
+        await pool.query(
+          `
+          UPDATE orders
+          SET status = 'activated',
+              activation_confirmed = TRUE,
+              updated_at = NOW()
+          WHERE id = $1
+          `,
+          [orderId]
+        );
+
+        await bot.sendMessage(
+          query.message.chat.id,
+          `🎉 Order ${orderId} marked as activated.`
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Activation confirmed.",
+        });
+      }
+
+      // -----------------------------------------------
+      // CONFIRM FREE TRIAL ACTIVATION
+      // -----------------------------------------------
+
+      else if (action === "activate_trial") {
+        if (order.status !== "trial_pending") {
+          return bot.answerCallbackQuery(query.id, {
+            text: "This trial request is no longer pending.",
+            show_alert: true,
+          });
+        }
+
+        await pool.query(
+          `
+          UPDATE orders
+          SET status = 'activated',
+              activation_confirmed = TRUE,
+              updated_at = NOW()
+          WHERE id = $1
+          `,
+          [orderId]
+        );
+
+        await bot.sendMessage(
+          query.message.chat.id,
+          `🎉 Free trial ${orderId} marked as activated.`
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Trial activation confirmed.",
+        });
+      }
+
+      // -----------------------------------------------
+      // REJECT FREE TRIAL
+      // -----------------------------------------------
+
+      else if (action === "reject_trial") {
+        await pool.query(
+          `
+          UPDATE orders
+          SET status = 'rejected',
+              updated_at = NOW()
+          WHERE id = $1
+          `,
+          [orderId]
+        );
+
+        await bot.sendMessage(
+          query.message.chat.id,
+          `❌ Free trial ${orderId} rejected.`
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Trial rejected.",
+        });
+      }
+    } catch (error) {
+      console.error("Telegram callback error:", error);
+
+      try {
+        await bot.answerCallbackQuery(query.id, {
+          text: "An error occurred. Please try again.",
+          show_alert: true,
+        });
+      } catch (_) {}
     }
   });
 }
 
-// ======================================================
-// CUSTOMER API: GET PLANS
-// ======================================================
+// =====================================================
+// API: HEALTH CHECK
+// =====================================================
+
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+
+    res.json({
+      success: true,
+      message: "Starlink to Cell API is running.",
+      database: "connected",
+      telegram: bot ? "initialized" : "not configured",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Database connection failed.",
+    });
+  }
+});
+
+// =====================================================
+// API: GET ACTIVE PLANS
+// =====================================================
 
 app.get("/api/plans", async (req, res) => {
   try {
-    const result = await pool.query(`
+    const result = await pool.query(
+      `
       SELECT id, name, data_amount, validity, price, currency
       FROM plans
       WHERE active = TRUE
       ORDER BY id ASC
-    `);
+      `
+    );
 
-    res.json(result.rows);
+    res.json({
+      success: true,
+      plans: result.rows,
+    });
   } catch (error) {
-    console.error("Plans error:", error);
-    res.status(500).json({ error: "Unable to load plans." });
+    console.error("Get plans error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not load plans.",
+    });
   }
 });
 
-// ======================================================
-// CUSTOMER API: CREATE ORDER
-// ======================================================
+// =====================================================
+// API: CREATE ORDER
+// =====================================================
 
 app.post("/api/orders", async (req, res) => {
   try {
-    const { phone, reference, planId } = req.body;
+    const { planId, phone, reference } = req.body;
 
-    if (!phone || !reference || !planId) {
+    if (!planId || !phone || !reference) {
       return res.status(400).json({
-        error: "Phone number, customer reference and plan are required.",
+        success: false,
+        message: "Please provide a plan, phone number and customer reference.",
       });
     }
 
@@ -801,35 +1158,52 @@ app.post("/api/orders", async (req, res) => {
 
     if (!/^\+?[0-9]{7,15}$/.test(cleanPhone)) {
       return res.status(400).json({
-        error: "Please enter a valid phone number.",
+        success: false,
+        message: "Enter a valid phone number.",
       });
     }
 
     if (!/^[0-9]{4}$/.test(cleanReference)) {
       return res.status(400).json({
-        error: "Customer reference must contain exactly four digits.",
+        success: false,
+        message: "Customer reference must contain exactly four digits.",
       });
     }
 
     const planResult = await pool.query(
-      `
-      SELECT *
-      FROM plans
-      WHERE id = $1 AND active = TRUE
-      `,
+      "SELECT * FROM plans WHERE id = $1 AND active = TRUE",
       [Number(planId)]
     );
 
-    if (!planResult.rows.length) {
+    if (planResult.rows.length === 0) {
       return res.status(404).json({
-        error: "Selected plan is unavailable.",
+        success: false,
+        message: "Selected plan is unavailable.",
       });
     }
 
     const plan = planResult.rows[0];
-    const isFreeTrial = Number(plan.price) === 0;
+    const settings = await getPaymentSettings();
 
     const orderId = crypto.randomUUID();
+
+    const isFree = Number(plan.price) === 0;
+
+    const paymentAmount =
+      settings.globalAmount === null
+        ? Number(plan.price)
+        : Number(settings.globalAmount);
+
+    const paymentSnapshot = isFree
+      ? {}
+      : {
+          number: settings.number,
+          name: settings.name,
+          amount: paymentAmount,
+          currency: settings.currency,
+          support: settings.support,
+          instructions: settings.instructions,
+        };
 
     const planSnapshot = {
       id: plan.id,
@@ -838,129 +1212,13 @@ app.post("/api/orders", async (req, res) => {
       validity: plan.validity,
       price: Number(plan.price),
       currency: plan.currency,
-      is_free_trial: isFreeTrial,
     };
 
-    let paymentSnapshot = {};
-    let status = "payment_ready";
+    const status = isFree
+      ? "trial_pending"
+      : "pending_payment";
 
-    // --------------------------------------------------
-    // FREE TRIAL
-    // --------------------------------------------------
-
-    if (isFreeTrial) {
-      if (!bot || !ADMIN_ID) {
-        return res.status(503).json({
-          error: "Free trial requests are temporarily unavailable. Please try again later.",
-        });
-      }
-
-      paymentSnapshot = {
-        method: "Free Trial",
-        amount: 0,
-        currency: plan.currency,
-        plan_name: plan.name,
-      };
-
-      status = "trial_requested";
-
-      await pool.query(
-        `
-        INSERT INTO orders (
-          id,
-          phone,
-          reference,
-          plan_id,
-          plan_snapshot,
-          payment_snapshot,
-          status
-        )
-        VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
-        `,
-        [
-          orderId,
-          cleanPhone,
-          cleanReference,
-          plan.id,
-          JSON.stringify(planSnapshot),
-          JSON.stringify(paymentSnapshot),
-          status,
-        ]
-      );
-
-      await notifyAdmin(
-        `🆓 NEW FREE TRIAL REQUEST
-
-Order ID: ${orderId}
-Phone: ${cleanPhone}
-Customer reference: ${cleanReference}
-
-Plan: ${plan.name}
-Data: ${plan.data_amount}
-Validity: ${plan.validity}
-Amount: FREE
-
-Review this request and manually activate the service if approved.`,
-        {
-          reply_markup: {
-            inline_keyboard: [
-              [
-                {
-                  text: "✅ Activate Trial",
-                  callback_data: `activate_trial:${orderId}`,
-                },
-                {
-                  text: "❌ Reject Trial",
-                  callback_data: `reject_trial:${orderId}`,
-                },
-              ],
-            ],
-          },
-        }
-      );
-
-      return res.status(201).json({
-        id: orderId,
-        status,
-        is_free_trial: true,
-      });
-    }
-
-    // --------------------------------------------------
-    // PAID PLAN
-    // --------------------------------------------------
-
-    const settings = await getPaymentSettings();
-
-    if (!settings.number || !settings.account_name) {
-      return res.status(503).json({
-        error: "Payment details are not available yet. Please try again later.",
-      });
-    }
-
-    const amount =
-      settings.amount_override !== null &&
-      settings.amount_override !== undefined
-        ? Number(settings.amount_override)
-        : Number(plan.price);
-
-    if (!Number.isFinite(amount) || amount < 0) {
-      return res.status(503).json({
-        error: "Payment amount is not configured correctly.",
-      });
-    }
-
-    paymentSnapshot = {
-      method: settings.method || "EcoCash",
-      number: settings.number,
-      account_name: settings.account_name,
-      amount,
-      currency: settings.currency || plan.currency,
-      support: settings.support || "",
-      instructions: settings.instructions || "",
-    };
-
-    await pool.query(
+    const result = await pool.query(
       `
       INSERT INTO orders (
         id,
@@ -972,6 +1230,7 @@ Review this request and manually activate the service if approved.`,
         status
       )
       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
+      RETURNING id, status
       `,
       [
         orderId,
@@ -984,509 +1243,260 @@ Review this request and manually activate the service if approved.`,
       ]
     );
 
-    const message = `🛒 NEW PAID ORDER
+    const order = {
+      id: result.rows[0].id,
+      phone: cleanPhone,
+      reference: cleanReference,
+      plan_snapshot: planSnapshot,
+      status,
+    };
 
-Order ID: ${orderId}
-Phone: ${cleanPhone}
-Customer reference: ${cleanReference}
+    await notifyAdminAboutOrder(order, isFree);
 
-Plan: ${plan.name}
-Data: ${plan.data_amount}
-Validity: ${plan.validity}
+    if (isFree) {
+      return res.status(201).json({
+        success: true,
+        free: true,
+        orderId,
+        status: "trial_pending",
+        message:
+          "Your free trial request has been submitted. Please wait for confirmation.",
+      });
+    }
 
-Payment amount: ${amount} ${paymentSnapshot.currency}
-
-Status: Awaiting customer payment.`;
-
-    await notifyAdmin(message);
+    if (!settings.number || !settings.name) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Payment details are not yet configured. Please contact support.",
+      });
+    }
 
     res.status(201).json({
-      id: orderId,
-      status,
-      is_free_trial: false,
+      success: true,
+      free: false,
+      orderId,
+      status: "pending_payment",
       payment: {
-        method: paymentSnapshot.method,
         number: paymentSnapshot.number,
-        account_name: paymentSnapshot.account_name,
+        name: paymentSnapshot.name,
         amount: paymentSnapshot.amount,
         currency: paymentSnapshot.currency,
         support: paymentSnapshot.support,
         instructions: paymentSnapshot.instructions,
       },
+      message: "Order created. Complete payment and upload your screenshot.",
     });
   } catch (error) {
     console.error("Create order error:", error);
 
     res.status(500).json({
-      error: "Unable to create your order. Please try again.",
+      success: false,
+      message: "Could not create your order.",
     });
   }
 });
 
-// ======================================================
-// CUSTOMER API: GET ORDER STATUS
-// ======================================================
-
-app.get("/api/orders/:id", async (req, res) => {
-  try {
-    const id = req.params.id;
-
-    if (!validUuid(id)) {
-      return res.status(400).json({ error: "Invalid order ID." });
-    }
-
-    const result = await pool.query(
-      `
-      SELECT
-        id,
-        status,
-        payment_snapshot,
-        plan_snapshot,
-        CASE
-          WHEN COALESCE(
-            (plan_snapshot->>'is_free_trial')::boolean,
-            FALSE
-          )
-          THEN TRUE
-          ELSE FALSE
-        END AS is_free_trial
-      FROM orders
-      WHERE id = $1
-      `,
-      [id]
-    );
-
-    if (!result.rows.length) {
-      return res.status(404).json({ error: "Order not found." });
-    }
-
-    res.json(result.rows[0]);
-  } catch (error) {
-    console.error("Order status error:", error);
-    res.status(500).json({ error: "Unable to retrieve order status." });
-  }
-});
-
-// ======================================================
-// CUSTOMER API: UPLOAD PAYMENT SCREENSHOT
-// ======================================================
+// =====================================================
+// API: UPLOAD PAYMENT SCREENSHOT
+// =====================================================
 
 app.post(
   "/api/orders/:id/screenshot",
   upload.single("screenshot"),
   async (req, res) => {
     try {
-      const id = req.params.id;
-
-      if (!validUuid(id)) {
-        return res.status(400).json({ error: "Invalid order ID." });
-      }
+      const orderId = req.params.id;
 
       if (!req.file) {
         return res.status(400).json({
-          error: "Please upload your payment screenshot.",
+          success: false,
+          message: "Please select a payment screenshot.",
         });
       }
 
-      const result = await pool.query(
-        `
-        SELECT id, status, phone, reference, plan_snapshot, payment_snapshot
-        FROM orders
-        WHERE id = $1
-        `,
-        [id]
-      );
+      const order = await getOrder(orderId);
 
-      if (!result.rows.length) {
-        return res.status(404).json({ error: "Order not found." });
-      }
-
-      const order = result.rows[0];
-
-      if (order.status !== "payment_ready") {
-        return res.status(409).json({
-          error: "This order is not awaiting a payment screenshot.",
+      if (!order) {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found.",
         });
       }
 
-      if (
-        order.plan_snapshot &&
-        order.plan_snapshot.is_free_trial
-      ) {
+      if (order.status !== "pending_payment") {
         return res.status(400).json({
-          error: "Free trial orders do not require payment screenshots.",
+          success: false,
+          message: "This order is not awaiting a payment screenshot.",
         });
       }
 
       await pool.query(
         `
         UPDATE orders
-        SET
-          receipt = $1,
-          receipt_mimetype = $2,
-          receipt_name = $3,
-          receipt_uploaded_at = NOW(),
-          status = 'payment_submitted',
-          updated_at = NOW()
+        SET receipt = $1,
+            receipt_mimetype = $2,
+            receipt_name = $3,
+            uploaded_at = NOW(),
+            status = 'payment_submitted',
+            updated_at = NOW()
         WHERE id = $4
         `,
         [
           req.file.buffer,
           req.file.mimetype,
           req.file.originalname,
-          id,
+          orderId,
         ]
       );
 
-      const plan = order.plan_snapshot || {};
-      const payment = order.payment_snapshot || {};
-
-      const caption = `🧾 PAYMENT SCREENSHOT RECEIVED
-
-Order ID: ${id}
-Phone: ${order.phone}
-Customer reference: ${order.reference}
-
-Plan: ${plan.name || ""}
-Amount: ${payment.amount || 0} ${payment.currency || ""}
-
-Please verify payment manually before approving.`;
-
+      // Notify administrator and send the screenshot.
       if (bot && ADMIN_ID) {
-        await bot.sendDocument(
-          ADMIN_ID,
-          req.file.buffer,
-          {
-            caption,
-          },
-          {
-            filename: req.file.originalname,
-            contentType: req.file.mimetype,
-          }
-        );
+        const plan = order.plan_snapshot || {};
 
-        await bot.sendMessage(
-          ADMIN_ID,
-          `Review payment for order:\n${id}`,
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: "✅ Approve Payment",
-                    callback_data: `approve:${id}`,
-                  },
-                  {
-                    text: "❌ Reject Payment",
-                    callback_data: `reject:${id}`,
-                  },
-                ],
-              ],
+        const caption = `
+💳 PAYMENT SCREENSHOT RECEIVED
+
+Order ID: ${orderId}
+Plan: ${plan.name || "Unknown"}
+Customer Phone: ${order.phone}
+Customer Reference: ${order.reference}
+
+⚠️ Verify the payment independently before approving.
+`;
+
+        const keyboard = {
+          inline_keyboard: [
+            [
+              {
+                text: "✅ Approve Payment",
+                callback_data: `approve:${orderId}`,
+              },
+              {
+                text: "❌ Reject Payment",
+                callback_data: `reject:${orderId}`,
+              },
+            ],
+          ],
+        };
+
+        if (req.file.mimetype === "application/pdf") {
+          await bot.sendDocument(
+            ADMIN_ID,
+            req.file.buffer,
+            {
+              caption,
+              reply_markup: keyboard,
             },
-          }
-        );
+            {
+              filename: req.file.originalname,
+              contentType: req.file.mimetype,
+            }
+          );
+        } else {
+          await bot.sendPhoto(
+            ADMIN_ID,
+            req.file.buffer,
+            {
+              caption,
+              reply_markup: keyboard,
+            },
+            {
+              filename: req.file.originalname,
+              contentType: req.file.mimetype,
+            }
+          );
+        }
       }
 
       res.json({
         success: true,
+        message:
+          "Payment screenshot submitted successfully. Your payment will be verified manually.",
         status: "payment_submitted",
-        message: "Payment screenshot submitted successfully.",
       });
     } catch (error) {
       console.error("Screenshot upload error:", error);
 
       res.status(500).json({
-        error: "Unable to upload payment screenshot.",
+        success: false,
+        message: "Could not upload payment screenshot.",
       });
     }
   }
 );
 
-// ======================================================
-// TELEGRAM CALLBACK HANDLER
-// ======================================================
+// =====================================================
+// API: CHECK ORDER STATUS
+// =====================================================
 
-if (bot) {
-  bot.on("callback_query", async (query) => {
-    try {
-      const userId = query.from.id;
-      const chat = query.message?.chat;
-
-      if (
-        !isAdmin(userId) ||
-        !chat ||
-        chat.type !== "private" ||
-        String(chat.id) !== ADMIN_ID
-      ) {
-        return bot.answerCallbackQuery(query.id, {
-          text: "Unauthorized.",
-          show_alert: true,
-        });
-      }
-
-      const [action, orderId] = String(query.data || "").split(":");
-
-      if (!validUuid(orderId)) {
-        return bot.answerCallbackQuery(query.id, {
-          text: "Invalid order ID.",
-          show_alert: true,
-        });
-      }
-
-      // ------------------------------------------------
-      // APPROVE PAID PAYMENT
-      // ------------------------------------------------
-
-      if (action === "approve") {
-        const result = await pool.query(
-          `
-          UPDATE orders
-          SET status = 'payment_approved', updated_at = NOW()
-          WHERE id = $1 AND status = 'payment_submitted'
-          RETURNING id
-          `,
-          [orderId]
-        );
-
-        if (!result.rowCount) {
-          return bot.answerCallbackQuery(query.id, {
-            text: "Order is no longer awaiting payment approval.",
-            show_alert: true,
-          });
-        }
-
-        await bot.sendMessage(
-          chat.id,
-          `✅ PAYMENT APPROVED
-
-Order: ${orderId}
-
-Now manually activate the customer's service outside this website. After activation, press the confirmation button below.`,
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: "🚀 Confirm Manual Activation",
-                    callback_data: `activate:${orderId}`,
-                  },
-                ],
-              ],
-            },
-          }
-        );
-      }
-
-      // ------------------------------------------------
-      // REJECT PAID PAYMENT
-      // ------------------------------------------------
-
-      else if (action === "reject") {
-        const result = await pool.query(
-          `
-          UPDATE orders
-          SET status = 'rejected', updated_at = NOW()
-          WHERE id = $1 AND status = 'payment_submitted'
-          RETURNING id
-          `,
-          [orderId]
-        );
-
-        if (!result.rowCount) {
-          return bot.answerCallbackQuery(query.id, {
-            text: "Order cannot be rejected in its current status.",
-            show_alert: true,
-          });
-        }
-
-        await bot.sendMessage(
-          chat.id,
-          `❌ Payment rejected.\nOrder: ${orderId}`
-        );
-      }
-
-      // ------------------------------------------------
-      // CONFIRM PAID SERVICE ACTIVATION
-      // ------------------------------------------------
-
-      else if (action === "activate") {
-        const result = await pool.query(
-          `
-          UPDATE orders
-          SET
-            status = 'activated',
-            activation_confirmed = TRUE,
-            updated_at = NOW()
-          WHERE id = $1 AND status = 'payment_approved'
-          RETURNING id
-          `,
-          [orderId]
-        );
-
-        if (!result.rowCount) {
-          return bot.answerCallbackQuery(query.id, {
-            text: "Order must be payment-approved first.",
-            show_alert: true,
-          });
-        }
-
-        await bot.sendMessage(
-          chat.id,
-          `🚀 SERVICE ACTIVATION CONFIRMED
-
-Order: ${orderId}
-
-The website will now display the success status to the customer.`
-        );
-      }
-
-      // ------------------------------------------------
-      // ACTIVATE FREE TRIAL
-      // ------------------------------------------------
-
-      else if (action === "activate_trial") {
-        const result = await pool.query(
-          `
-          UPDATE orders
-          SET
-            status = 'activated',
-            activation_confirmed = TRUE,
-            updated_at = NOW()
-          WHERE id = $1
-            AND status = 'trial_requested'
-            AND COALESCE(
-              (plan_snapshot->>'is_free_trial')::boolean,
-              FALSE
-            ) = TRUE
-          RETURNING id
-          `,
-          [orderId]
-        );
-
-        if (!result.rowCount) {
-          return bot.answerCallbackQuery(query.id, {
-            text: "This trial request is no longer pending.",
-            show_alert: true,
-          });
-        }
-
-        await bot.sendMessage(
-          chat.id,
-          `🆓 FREE TRIAL ACTIVATED
-
-Order: ${orderId}
-
-You have confirmed activation. The customer's website will now display the success status.`
-        );
-      }
-
-      // ------------------------------------------------
-      // REJECT FREE TRIAL
-      // ------------------------------------------------
-
-      else if (action === "reject_trial") {
-        const result = await pool.query(
-          `
-          UPDATE orders
-          SET status = 'rejected', updated_at = NOW()
-          WHERE id = $1
-            AND status = 'trial_requested'
-            AND COALESCE(
-              (plan_snapshot->>'is_free_trial')::boolean,
-              FALSE
-            ) = TRUE
-          RETURNING id
-          `,
-          [orderId]
-        );
-
-        if (!result.rowCount) {
-          return bot.answerCallbackQuery(query.id, {
-            text: "This trial request is no longer pending.",
-            show_alert: true,
-          });
-        }
-
-        await bot.sendMessage(
-          chat.id,
-          `❌ FREE TRIAL REQUEST REJECTED\nOrder: ${orderId}`
-        );
-      }
-
-      else {
-        return bot.answerCallbackQuery(query.id, {
-          text: "Unknown action.",
-          show_alert: true,
-        });
-      }
-
-      await bot.answerCallbackQuery(query.id, {
-        text: "Order updated successfully.",
-      });
-    } catch (error) {
-      console.error("Telegram callback error:", error);
-
-      try {
-        await bot.answerCallbackQuery(query.id, {
-          text: "An error occurred while updating the order.",
-          show_alert: true,
-        });
-      } catch (_) {}
-    }
-  });
-}
-
-// ======================================================
-// HEALTH CHECK
-// ======================================================
-
-app.get("/api/health", async (req, res) => {
+app.get("/api/orders/:id", async (req, res) => {
   try {
-    await pool.query("SELECT 1");
+    const order = await getOrder(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
 
     res.json({
-      status: "ok",
-      database: "connected",
-      telegram: bot ? "configured" : "not configured",
+      success: true,
+      order: {
+        id: order.id,
+        status: order.status,
+        plan: order.plan_snapshot,
+        created_at: order.created_at,
+        activation_confirmed: order.activation_confirmed,
+      },
     });
   } catch (error) {
+    console.error("Check order error:", error);
+
     res.status(500).json({
-      status: "error",
-      database: "disconnected",
+      success: false,
+      message: "Could not check order status.",
     });
   }
 });
 
-// ======================================================
+// =====================================================
 // ERROR HANDLER
-// ======================================================
+// =====================================================
 
 app.use((error, req, res, next) => {
-  console.error("Application error:", error);
+  console.error("Application error:", error.message);
 
   if (error instanceof multer.MulterError) {
     return res.status(400).json({
-      error:
+      success: false,
+      message:
         error.code === "LIMIT_FILE_SIZE"
           ? "File is too large. Maximum size is 5MB."
-          : error.message,
+          : "File upload error.",
     });
   }
 
-  if (error.message?.includes("Only JPG")) {
+  if (
+    error.message &&
+    error.message.includes("Only JPG, PNG, and PDF")
+  ) {
     return res.status(400).json({
-      error: error.message,
+      success: false,
+      message: error.message,
     });
   }
 
   res.status(500).json({
-    error: "An unexpected server error occurred.",
+    success: false,
+    message: "Something went wrong. Please try again.",
   });
 });
 
-// ======================================================
+// =====================================================
 // START SERVER
-// ======================================================
+// =====================================================
 
 async function startServer() {
   try {
@@ -1495,6 +1505,8 @@ async function startServer() {
     app.listen(PORT, () => {
       console.log(`Starlink to Cell server running on port ${PORT}`);
     });
+
+    initializeTelegramBot();
   } catch (error) {
     console.error("Server startup failed:", error);
     process.exit(1);
@@ -1502,27 +1514,3 @@ async function startServer() {
 }
 
 startServer();
-
-// ======================================================
-// GRACEFUL SHUTDOWN
-// ======================================================
-
-async function shutdown() {
-  console.log("Shutting down server...");
-
-  try {
-    if (bot) {
-      await bot.stopPolling();
-    }
-
-    await pool.end();
-
-    process.exit(0);
-  } catch (error) {
-    console.error("Shutdown error:", error);
-    process.exit(1);
-  }
-}
-
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
