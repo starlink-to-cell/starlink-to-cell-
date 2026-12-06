@@ -736,4 +736,414 @@ if (bot) {
   // CHANGE SUPPORT CONTACT
   bot.onText(/^\/setsupport\s+(.+)$/i, msg => {
     adminCommand(msg, async () => {
-      const contact = msg.text.matc
+      const contact = msg.text.match(/^\/setsupport\s+(.+)$/i)[1].trim();
+
+      await updatePaymentField("support_contact", contact);
+      await bot.sendMessage(msg.chat.id, "Support contact updated.");
+    });
+  });
+
+  // CHANGE EXTRA PAYMENT INSTRUCTIONS
+  bot.onText(/^\/setinstructions\s+(.+)$/i, msg => {
+    adminCommand(msg, async () => {
+      const instructions = msg.text.match(
+        /^\/setinstructions\s+(.+)$/i
+      )[1].trim();
+
+      if (/reference|ref number|ref no/i.test(instructions)) {
+        return bot.sendMessage(
+          msg.chat.id,
+          "Remove reference-number wording from payment instructions."
+        );
+      }
+
+      await updatePaymentField("instructions", instructions);
+
+      await bot.sendMessage(
+        msg.chat.id,
+        "Extra payment instructions updated."
+      );
+    });
+  });
+
+  // CHANGE PLAN PRICE
+  bot.onText(/^\/price\s+(\d+)\s+([0-9]+(?:\.[0-9]{1,2})?)$/i, msg => {
+    adminCommand(msg, async () => {
+      const match = msg.text.match(
+        /^\/price\s+(\d+)\s+([0-9]+(?:\.[0-9]{1,2})?)$/i
+      );
+
+      const result = await pool.query(
+        `UPDATE plans
+         SET price = $1
+         WHERE id = $2
+         RETURNING name, price, currency`,
+        [Number(match[2]), Number(match[1])]
+      );
+
+      if (!result.rows.length) {
+        return bot.sendMessage(msg.chat.id, "Plan not found.");
+      }
+
+      const plan = result.rows[0];
+
+      await bot.sendMessage(
+        msg.chat.id,
+        `${plan.name} price updated to ${plan.price} ${plan.currency}.`
+      );
+    });
+  });
+
+  // CHANGE PLAN NAME
+  bot.onText(/^\/planname\s+(\d+)\s+(.+)$/i, msg => {
+    adminCommand(msg, async () => {
+      const match = msg.text.match(/^\/planname\s+(\d+)\s+(.+)$/i);
+
+      const result = await pool.query(
+        `UPDATE plans SET name = $1
+         WHERE id = $2 RETURNING id, name`,
+        [match[2].trim(), Number(match[1])]
+      );
+
+      await bot.sendMessage(
+        msg.chat.id,
+        result.rows.length
+          ? `Plan ${match[1]} renamed to ${result.rows[0].name}.`
+          : "Plan not found."
+      );
+    });
+  });
+
+  // CHANGE PLAN DATA SIZE
+  bot.onText(/^\/plandata\s+(\d+)\s+(.+)$/i, msg => {
+    adminCommand(msg, async () => {
+      const match = msg.text.match(/^\/plandata\s+(\d+)\s+(.+)$/i);
+
+      const result = await pool.query(
+        `UPDATE plans SET data_amount = $1
+         WHERE id = $2 RETURNING name`,
+        [match[2].trim(), Number(match[1])]
+      );
+
+      await bot.sendMessage(
+        msg.chat.id,
+        result.rows.length
+          ? `Data size updated for ${result.rows[0].name}.`
+          : "Plan not found."
+      );
+    });
+  });
+
+  // CHANGE PLAN VALIDITY
+  bot.onText(/^\/planvalidity\s+(\d+)\s+(.+)$/i, msg => {
+    adminCommand(msg, async () => {
+      const match = msg.text.match(/^\/planvalidity\s+(\d+)\s+(.+)$/i);
+
+      const result = await pool.query(
+        `UPDATE plans SET validity = $1
+         WHERE id = $2 RETURNING name`,
+        [match[2].trim(), Number(match[1])]
+      );
+
+      await bot.sendMessage(
+        msg.chat.id,
+        result.rows.length
+          ? `Validity updated for ${result.rows[0].name}.`
+          : "Plan not found."
+      );
+    });
+  });
+
+  // ENABLE OR DISABLE PLAN
+  bot.onText(/^\/planactive\s+(\d+)\s+(on|off)$/i, msg => {
+    adminCommand(msg, async () => {
+      const match = msg.text.match(
+        /^\/planactive\s+(\d+)\s+(on|off)$/i
+      );
+
+      const active = match[2].toLowerCase() === "on";
+
+      const result = await pool.query(
+        `UPDATE plans SET active = $1
+         WHERE id = $2 RETURNING name`,
+        [active, Number(match[1])]
+      );
+
+      await bot.sendMessage(
+        msg.chat.id,
+        result.rows.length
+          ? `${result.rows[0].name} is now ${active ? "active" : "disabled"}.`
+          : "Plan not found."
+      );
+    });
+  });
+
+  // SALES REPORT
+  bot.onText(/^\/sales$/, msg => {
+    adminCommand(msg, async () => {
+      const result = await pool.query(
+        `SELECT currency,
+                COUNT(*) AS orders,
+                COALESCE(SUM(amount), 0) AS total
+         FROM orders
+         WHERE status = 'activated'
+         GROUP BY currency`
+      );
+
+      if (!result.rows.length) {
+        return bot.sendMessage(msg.chat.id, "No activated sales recorded yet.");
+      }
+
+      const report = result.rows.map(row =>
+        `${row.currency}: ${row.orders} activated orders — ${row.total}`
+      ).join("\n");
+
+      await bot.sendMessage(msg.chat.id, `ACTIVATED SALES\n\n${report}`);
+    });
+  });
+
+  // ------------------------------------------------
+  // PAYMENT APPROVAL, REJECTION AND ACTIVATION
+  // ------------------------------------------------
+
+  bot.on("callback_query", async query => {
+    try {
+      const authorized =
+        ADMIN_ID &&
+        String(query.from.id) === String(ADMIN_ID) &&
+        query.message?.chat?.type === "private";
+
+      if (!authorized) {
+        return bot.answerCallbackQuery(query.id, {
+          text: "Access denied."
+        });
+      }
+
+      const parts = (query.data || "").split(":");
+      const action = parts[0];
+      const orderId = parts[1];
+
+      if (
+        !["approve", "reject", "activate"].includes(action) ||
+        !isValidOrderId(orderId)
+      ) {
+        return bot.answerCallbackQuery(query.id, {
+          text: "Invalid action."
+        });
+      }
+
+      // APPROVE PAYMENT
+      if (action === "approve") {
+        const result = await pool.query(
+          `UPDATE orders
+           SET status = 'payment_approved',
+               updated_at = NOW()
+           WHERE id = $1
+             AND status = 'payment_submitted'
+           RETURNING id`,
+          [orderId]
+        );
+
+        if (!result.rows.length) {
+          return bot.answerCallbackQuery(query.id, {
+            text: "This order is no longer awaiting review."
+          });
+        }
+
+        await bot.sendMessage(
+          ADMIN_ID,
+          `PAYMENT APPROVED\n\n` +
+          `Order: ${orderId}\n\n` +
+          `Now manually activate the customer's service.\n` +
+          `Only press the button after activation is completed.`,
+          {
+            reply_markup: {
+              inline_keyboard: [[
+                {
+                  text: "Confirm manual activation",
+                  callback_data: `activate:${orderId}`
+                }
+              ]]
+            }
+          }
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Payment approved."
+        });
+
+        return;
+      }
+
+      // REJECT PAYMENT
+      if (action === "reject") {
+        const result = await pool.query(
+          `UPDATE orders
+           SET status = 'rejected',
+               updated_at = NOW()
+           WHERE id = $1
+             AND status = 'payment_submitted'
+           RETURNING id`,
+          [orderId]
+        );
+
+        if (!result.rows.length) {
+          return bot.answerCallbackQuery(query.id, {
+            text: "This order is no longer awaiting review."
+          });
+        }
+
+        await bot.sendMessage(
+          ADMIN_ID,
+          `PAYMENT REJECTED\n\nOrder: ${orderId}`
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Payment rejected."
+        });
+
+        return;
+      }
+
+      // CONFIRM MANUAL ACTIVATION
+      if (action === "activate") {
+        const result = await pool.query(
+          `UPDATE orders
+           SET status = 'activated',
+               activation_confirmed = TRUE,
+               updated_at = NOW()
+           WHERE id = $1
+             AND status = 'payment_approved'
+           RETURNING id, customer_phone, plan_snapshot`,
+          [orderId]
+        );
+
+        if (!result.rows.length) {
+          return bot.answerCallbackQuery(query.id, {
+            text: "Order is not awaiting activation confirmation."
+          });
+        }
+
+        const order = result.rows[0];
+
+        await bot.sendMessage(
+          ADMIN_ID,
+          `ACTIVATION CONFIRMED\n\n` +
+          `Order: ${order.id}\n` +
+          `Phone: ${order.customer_phone}\n` +
+          `Plan: ${order.plan_snapshot.name}\n\n` +
+          `The customer website will now display success.`
+        );
+
+        await bot.answerCallbackQuery(query.id, {
+          text: "Manual activation confirmed."
+        });
+      }
+
+    } catch (error) {
+      console.error("Telegram button error:", error);
+
+      try {
+        await bot.answerCallbackQuery(query.id, {
+          text: "An error occurred. Please try again."
+        });
+      } catch (_) {}
+    }
+  });
+}
+
+// --------------------------------------------------
+// ERROR HANDLING
+// --------------------------------------------------
+
+app.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({
+        error: "File is too large. Maximum size is 5 MB."
+      });
+    }
+
+    return res.status(400).json({
+      error: "File upload failed."
+    });
+  }
+
+  if (error) {
+    console.error("Application error:", error.message);
+
+    return res.status(400).json({
+      error: error.message || "Something went wrong."
+    });
+  }
+
+  next();
+});
+
+// --------------------------------------------------
+// HEALTH CHECK
+// --------------------------------------------------
+
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+
+    res.json({
+      status: "ok",
+      database: "connected",
+      telegram: bot ? "configured" : "not configured"
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: "error",
+      database: "unavailable"
+    });
+  }
+});
+
+// --------------------------------------------------
+// START SERVER
+// --------------------------------------------------
+
+async function startServer() {
+  try {
+    await setupDatabase();
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Starlink to Cell running on port ${PORT}`);
+    });
+
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+}
+
+startServer();
+
+// --------------------------------------------------
+// GRACEFUL SHUTDOWN
+// --------------------------------------------------
+
+async function shutdown() {
+  console.log("Shutting down Starlink to Cell...");
+
+  if (bot) {
+    try {
+      await bot.stopPolling();
+    } catch (error) {
+      console.error("Telegram shutdown error:", error.message);
+    }
+  }
+
+  try {
+    await pool.end();
+  } catch (error) {
+    console.error("Database shutdown error:", error.message);
+  }
+
+  process.exit(0);
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
