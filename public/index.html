@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,234 +6,723 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <meta name="theme-color" content="#071b3b">
-  <meta name="description" content="Starlink to Cell - Affordable satellite data plans.">
+
+  <meta
+    name="description"
+    content="Starlink to Cell data plans and payment information."
+  >
 
   <title>Starlink to Cell | Data Plans</title>
 
   <link rel="stylesheet" href="/style.css">
+
+  <style>
+    /* =========================================
+       GLOBAL
+    ========================================= */
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f2f6fc;
+      color: #17243a;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .page-footer {
+      text-align: center;
+      padding: 25px 15px;
+      color: #6d7b90;
+      font-size: 13px;
+    }
+
+    /* =========================================
+       PLANS PAGE
+    ========================================= */
+
+    #plans-view {
+      min-height: 100vh;
+      background: #f3f7fc;
+    }
+
+    .plans-header {
+      background: #071b3b;
+      color: white;
+      padding: 22px 16px;
+      text-align: center;
+    }
+
+    .plans-header h1 {
+      margin: 0;
+      font-size: 25px;
+    }
+
+    .plans-content {
+      max-width: 950px;
+      margin: auto;
+      padding: 25px 16px;
+    }
+
+    .plans-notice {
+      padding: 16px;
+      margin-bottom: 24px;
+      background: #e8f4ff;
+      border: 1px solid #c8e2ff;
+      border-radius: 10px;
+      color: #164b83;
+      line-height: 1.6;
+    }
+
+    .plans-section-title {
+      margin: 25px 0 15px;
+      color: #102e59;
+      font-size: 21px;
+    }
+
+    #plans-container {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 17px;
+    }
+
+    .plans-error {
+      color: #d33;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .powered-by {
+      margin-top: 28px;
+      text-align: center;
+      color: #52647b;
+      font-size: 14px;
+    }
+
+    .powered-by strong {
+      color: #173b72;
+    }
+
+    /* =========================================
+       ECOCASH PAYMENT DETAILS
+    ========================================= */
+
+    #details-view {
+      min-height: 100vh;
+      padding-bottom: 35px;
+      background:
+        radial-gradient(
+          circle at 85% 75%,
+          rgba(126, 190, 222, .25),
+          transparent 30%
+        ),
+        linear-gradient(145deg, #dff3fa, #f1faff);
+    }
+
+    .ecocash-header {
+      width: calc(100% - 30px);
+      max-width: 680px;
+      min-height: 75px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: white;
+    }
+
+    .ecocash-logo {
+      font-size: 29px;
+      font-weight: 800;
+      letter-spacing: -1.2px;
+    }
+
+    .ecocash-logo span {
+      color: #0865a5;
+    }
+
+    .ecocash-logo strong {
+      color: #e52e3b;
+    }
+
+    .ecocash-menu {
+      width: 55px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #ddd;
+      border-radius: 7px;
+      color: #888;
+      font-size: 27px;
+    }
+
+    #details-view #order-form {
+      width: calc(100% - 30px);
+      max-width: 680px;
+      min-height: 570px;
+      margin: 18px auto 0;
+      padding: 45px 25px 35px;
+      border: 1px solid #d5e0e4;
+      border-radius: 19px;
+      background: white;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, .12);
+    }
+
+    .ecocash-title {
+      margin: 0 0 12px;
+      color: #303030;
+      text-align: center;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .ecocash-subtitle {
+      margin: 0 0 25px;
+      color: #777;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .selected-plan-summary {
+      margin: 18px 0 25px;
+      padding: 13px;
+      border-radius: 9px;
+      background: #edf6ff;
+      color: #24466f;
+      line-height: 1.5;
+    }
+
+    #details-view #order-form label {
+      display: block;
+      margin: 20px 0 9px;
+      color: #333;
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    #customer-phone {
+      width: 100%;
+      min-height: 58px;
+      padding: 12px 14px;
+      border: 1px solid #d5d5d5;
+      border-radius: 7px;
+      font-size: 17px;
+    }
+
+    #reference-boxes {
+      display: flex;
+      justify-content: flex-start;
+      gap: 12px;
+      margin: 13px 0 25px;
+    }
+
+    #reference-boxes input {
+      width: 62px;
+      height: 65px;
+      padding: 5px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      background: white;
+      text-align: center;
+      font-size: 23px;
+      font-weight: 700;
+    }
+
+    #submit-order {
+      width: 100%;
+      min-height: 56px;
+      border: none;
+      border-radius: 5px;
+      background: #3475ef;
+      color: white;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    #submit-order:hover {
+      background: #205fd5;
+    }
+
+    #cancel-order {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 7px;
+      background: #edf1f5;
+      color: #26364a;
+    }
+
+    #order-error {
+      margin: 12px 0;
+      color: #d33;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .payment-reference-note {
+      margin: 16px 0;
+      color: #718096;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* =========================================
+       PROCESSING / ACTIVATION SCREENS
+    ========================================= */
+
+    #processing-view,
+    #activation-view,
+    #rejected-view {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 25px 16px;
+      background:
+        radial-gradient(circle at 15% 15%, #d9edff, transparent 35%),
+        linear-gradient(145deg, #eaf4ff, #f7faff);
+    }
+
+    .status-card {
+      width: 100%;
+      max-width: 470px;
+      padding: 35px 27px;
+      border: 1px solid #dce5f0;
+      border-radius: 18px;
+      background: white;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(7, 27, 59, .12);
+    }
+
+    .status-icon {
+      width: 65px;
+      height: 65px;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #e8f3ff;
+      color: #0877ed;
+      font-size: 30px;
+    }
+
+    .status-card h2 {
+      color: #102e59;
+      font-size: 23px;
+    }
+
+    .status-card p {
+      color: #68778d;
+      line-height: 1.7;
+    }
+
+    .spinner {
+      width: 43px;
+      height: 43px;
+      margin: 22px auto;
+      border: 4px solid #dcecff;
+      border-top-color: #0877ed;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* =========================================
+       ACTIVATION CODE ENTRY
+    ========================================= */
+
+    #code-entry-view {
+      min-height: 100vh;
+      padding: 30px 15px;
+      background:
+        radial-gradient(circle at 10% 10%, #dceeff, transparent 35%),
+        linear-gradient(145deg, #eaf4ff, #f7faff);
+    }
+
+    #activation-code-form {
+      width: 100%;
+      max-width: 470px;
+      margin: 30px auto;
+      padding: 30px 25px;
+      border: 1px solid #dce5f0;
+      border-radius: 17px;
+      background: white;
+      box-shadow: 0 12px 35px rgba(7, 27, 59, .12);
+    }
+
+    #activation-code-form h2 {
+      color: #102e59;
+      text-align: center;
+    }
+
+    #activation-code-form p {
+      color: #68778d;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    #activation-code {
+      width: 100%;
+      min-height: 60px;
+      margin: 15px 0;
+      padding: 10px;
+      border: 1px solid #ccd8e7;
+      border-radius: 9px;
+      text-align: center;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 9px;
+    }
+
+    #verify-activation-code {
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: 8px;
+      background: #0877ed;
+      color: white;
+      font-weight: 700;
+    }
+
+    #activation-code-error {
+      color: #e34242;
+      font-size: 13px;
+    }
+
+    #activation-code-success {
+      color: #16a56a;
+      font-size: 13px;
+    }
+
+    /* =========================================
+       SUCCESS PAGE
+    ========================================= */
+
+    #success-view {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 25px 16px;
+      background:
+        radial-gradient(circle at 15% 15%, #d9edff, transparent 35%),
+        linear-gradient(145deg, #eaf4ff, #f7faff);
+    }
+
+    .success-card {
+      width: 100%;
+      max-width: 470px;
+      padding: 35px 27px;
+      border: 1px solid #dce5f0;
+      border-radius: 18px;
+      background: white;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(7, 27, 59, .12);
+    }
+
+    .success-icon {
+      width: 70px;
+      height: 70px;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #e4f8ed;
+      color: #16a56a;
+      font-size: 36px;
+    }
+
+    #success-view h2 {
+      color: #102e59;
+    }
+
+    #success-view .status-message {
+      color: #68778d;
+      line-height: 1.7;
+    }
+
+    #success-order-id {
+      overflow-wrap: anywhere;
+      padding: 12px;
+      border-radius: 8px;
+      background: #f1f6fc;
+      font-size: 13px;
+    }
+
+    /* =========================================
+       REJECTED PAGE
+    ========================================= */
+
+    #rejected-heading {
+      color: #d83b3b;
+    }
+
+    #rejected-support {
+      color: #68778d;
+    }
+
+    #return-plans {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 15px;
+      border: none;
+      border-radius: 8px;
+      background: #0877ed;
+      color: white;
+      font-weight: 700;
+    }
+
+    /* =========================================
+       MOBILE RESPONSIVENESS
+    ========================================= */
+
+    @media (max-width: 600px) {
+      #plans-container {
+        grid-template-columns: 1fr;
+      }
+
+      .plans-header h1 {
+        font-size: 22px;
+      }
+
+      #details-view #order-form {
+        padding: 35px 20px;
+      }
+
+      .ecocash-title {
+        font-size: 29px;
+      }
+
+      #reference-boxes {
+        gap: 9px;
+      }
+
+      #reference-boxes input {
+        width: 58px;
+        height: 62px;
+      }
+
+      .status-card,
+      .success-card {
+        padding: 28px 20px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      #reference-boxes {
+        gap: 7px;
+      }
+
+      #reference-boxes input {
+        width: 52px;
+        height: 56px;
+      }
+    }
+  </style>
 </head>
 
 <body>
 
-  <!-- =================================================
-       SCREEN 1: DATA PLANS
-  ================================================== -->
+  <!-- =========================================
+       PAGE 1: DATA PLANS
+  ========================================== -->
 
   <section id="plans-view">
 
-    <header class="topbar">
-      <div class="brand">
-        <strong>STARLINK TO CELL</strong>
-      </div>
-
-      <span>Satellite Data</span>
+    <header class="plans-header">
+      <h1>Starlink to Cell — Data Plans</h1>
     </header>
 
-    <main>
+    <main class="plans-content">
 
-      <div class="hero">
-        <h1>Starlink to Cell — Data Plans</h1>
-
-        <p>
-          Choose your preferred data package and enjoy
-          reliable satellite connectivity.
-        </p>
-      </div>
-
-      <div class="notice">
+      <div class="plans-notice">
         <strong>Important:</strong>
         Fast, reliable satellite data, instantly paid via EcoCash.
-        Select a package below to continue.
+        Select a plan below to continue.
       </div>
 
-      <div style="
-        text-align:center;
-        margin:0 auto 22px;
-        color:#52647c;
-        font-size:13px;
-        font-weight:700;
-      ">
-        Powered by ECONET Wireless
+      <h2 class="plans-section-title">
+        Available Data Plans
+      </h2>
+
+      <div id="plans-container">
+        <!-- Plans are loaded from the server by app.js -->
       </div>
 
-      <div id="plans-container" class="plans-grid">
-        <!-- Plans are loaded automatically by app.js -->
-      </div>
+      <div id="plans-error" class="plans-error" hidden></div>
 
-      <div id="plans-error" class="error"
-           style="text-align:center;margin:20px;">
+      <div class="powered-by">
+        Powered by <strong>ECONET Wireless</strong>
       </div>
 
     </main>
 
-    <footer>
+    <footer class="page-footer">
       © 2026 Starlink to Cell. All rights reserved.
     </footer>
 
   </section>
 
-
-  <!-- =================================================
-       SCREEN 2: PLAN DETAILS / CUSTOMER INFORMATION
-  ================================================== -->
+  <!-- =========================================
+       PAGE 2: ECOCASH PAYMENT DETAILS
+       Four-digit reference, NOT an EcoCash PIN
+  ========================================== -->
 
   <section id="details-view" hidden>
 
-    <header class="topbar">
-      <strong>STARLINK TO CELL</strong>
-      <span>Order Details</span>
-    </header>
+    <header class="ecocash-header">
 
-    <main>
-
-      <div class="hero">
-        <h1>Complete Your Order</h1>
-        <p>Review your selected package and provide your details.</p>
+      <div class="ecocash-logo" aria-label="EcoCash">
+        <span>Eco</span><strong>Cash</strong>
       </div>
 
-      <form id="order-form">
+      <div class="ecocash-menu" aria-hidden="true">
+        ☰
+      </div>
 
-        <div id="selected-plan-summary"
-             class="plan-card"
-             style="margin-bottom:24px;">
-        </div>
+    </header>
 
-        <div style="text-align:center;margin-bottom:22px;">
-          <h2 style="color:#071b3b;margin-bottom:8px;">
-            EcoCash Payment Reference
-          </h2>
+    <form id="order-form">
 
-          <p style="color:#68778d;font-size:14px;line-height:1.6;">
-            Enter the mobile number and four-digit reference
-            associated with your payment.
-          </p>
-        </div>
+      <h1 class="ecocash-title">
+        Payment Details
+      </h1>
 
-        <label for="customer-phone">
-          EcoCash Mobile Number
-        </label>
+      <p class="ecocash-subtitle">
+        Enter your mobile number and payment reference to continue.
+      </p>
+
+      <div id="selected-plan-summary" class="selected-plan-summary">
+        Your selected plan will appear here.
+      </div>
+
+      <label for="customer-phone">
+        Mobile number <span style="color:#e52e3b">*</span>
+      </label>
+
+      <input
+        type="tel"
+        id="customer-phone"
+        name="phone"
+        placeholder="Mobile number..."
+        autocomplete="tel"
+        required
+      >
+
+      <label>
+        Enter 4-digit Payment Reference
+        <span style="color:#e52e3b">*</span>
+      </label>
+
+      <div id="reference-boxes">
 
         <input
-          type="tel"
-          id="customer-phone"
-          name="phone"
-          placeholder="Enter your EcoCash mobile number"
-          autocomplete="tel"
+          type="text"
+          inputmode="numeric"
+          maxlength="1"
+          aria-label="Reference digit 1"
+          autocomplete="off"
           required
         >
 
-        <label>
-          Enter 4-Digit Reference Number
-        </label>
-
-        <div id="reference-boxes">
-
-          <input
-            type="text"
-            inputmode="numeric"
-            maxlength="1"
-            autocomplete="off"
-            aria-label="Reference digit 1"
-            required
-          >
-
-          <input
-            type="text"
-            inputmode="numeric"
-            maxlength="1"
-            autocomplete="off"
-            aria-label="Reference digit 2"
-            required
-          >
-
-          <input
-            type="text"
-            inputmode="numeric"
-            maxlength="1"
-            autocomplete="off"
-            aria-label="Reference digit 3"
-            required
-          >
-
-          <input
-            type="text"
-            inputmode="numeric"
-            maxlength="1"
-            autocomplete="off"
-            aria-label="Reference digit 4"
-            required
-          >
-
-        </div>
-
-        <p style="
-          color:#68778d;
-          font-size:12px;
-          line-height:1.5;
-          margin:12px 0 20px;
-        ">
-          This reference identifies your order. Never enter
-          your EcoCash PIN or banking password here.
-        </p>
-
-        <div id="order-error" class="error"></div>
-
-        <button type="submit" id="submit-order">
-          Continue
-        </button>
-
-        <button
-          type="button"
-          id="cancel-order"
-          style="width:100%;margin-top:12px;"
+        <input
+          type="text"
+          inputmode="numeric"
+          maxlength="1"
+          aria-label="Reference digit 2"
+          autocomplete="off"
+          required
         >
-          Cancel
-        </button>
 
-      </form>
+        <input
+          type="text"
+          inputmode="numeric"
+          maxlength="1"
+          aria-label="Reference digit 3"
+          autocomplete="off"
+          required
+        >
 
-    </main>
+        <input
+          type="text"
+          inputmode="numeric"
+          maxlength="1"
+          aria-label="Reference digit 4"
+          autocomplete="off"
+          required
+        >
 
-    <footer>
-      © 2026 Starlink to Cell
+      </div>
+
+      <p class="payment-reference-note">
+        Use the payment reference from your EcoCash transaction.
+        Never enter your EcoCash PIN or banking password here.
+      </p>
+
+      <div id="order-error" hidden></div>
+
+      <button type="submit" id="submit-order">
+        CONTINUE
+      </button>
+
+      <button type="button" id="cancel-order">
+        Cancel
+      </button>
+
+    </form>
+
+    <footer class="page-footer">
+      EcoCash payment reference submission
     </footer>
 
   </section>
 
-
-  <!-- =================================================
-       SCREEN 3: PREPARING YOUR ORDER
-  ================================================== -->
+  <!-- =========================================
+       PAGE 3: PREPARING YOUR ORDER
+  ========================================== -->
 
   <section id="processing-view" hidden>
 
     <div class="status-card">
 
-      <div style="
-        width:65px;
-        height:65px;
-        margin:0 auto 20px;
-        border-radius:50%;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#eaf4ff;
-        color:#0877ed;
-        font-size:30px;
-      ">
-        ⏳
+      <div class="status-icon">
+        ◷
       </div>
 
       <h2>Preparing Your Order</h2>
 
       <p>
-        Your order details have been submitted successfully.
+        Your payment details have been submitted successfully.
         Please wait while our team processes your request.
       </p>
 
       <div class="spinner"></div>
 
-      <p style="font-size:13px;font-weight:700;color:#0877ed;">
+      <p>
         Please do not close this page.
       </p>
 
@@ -240,162 +730,87 @@
 
   </section>
 
-
-  <!-- =================================================
-       SCREEN 4 AND 5: ACTIVATION CODE ENTRY
-  ================================================== -->
+  <!-- =========================================
+       PAGE 4: ACTIVATION CODE ENTRY
+  ========================================== -->
 
   <section id="code-entry-view" hidden>
 
-    <header class="topbar">
-      <strong>STARLINK TO CELL</strong>
-      <span>Activation</span>
-    </header>
+    <form id="activation-code-form">
 
-    <main>
-
-      <div class="hero">
-        <h1>Activation Verification</h1>
-
-        <p>
-          Complete the activation process for your selected
-          Starlink to Cell package.
-        </p>
+      <div class="status-icon">
+        ✓
       </div>
 
-      <form id="activation-code-form">
+      <h2>Activation Code Verification</h2>
 
-        <div style="
-          width:65px;
-          height:65px;
-          margin:0 auto 20px;
-          border-radius:50%;
-          display:flex;
-          align-items:center;
-          justify-content:center;
-          background:#eaf4ff;
-          color:#0877ed;
-          font-size:30px;
-        ">
-          ✓
-        </div>
+      <p>
+        Enter the six-digit Starlink to Cell activation code
+        provided to you by our team.
+      </p>
 
-        <h2 style="text-align:center;color:#071b3b;">
-          Enter Activation Code
-        </h2>
+      <input
+        type="text"
+        id="activation-code"
+        name="activationCode"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="••••••"
+        autocomplete="one-time-code"
+        required
+      >
 
-        <p style="
-          text-align:center;
-          color:#68778d;
-          font-size:14px;
-          line-height:1.6;
-        ">
-          Enter the six-digit Starlink to Cell activation
-          code provided to you.
-        </p>
+      <div id="activation-code-error" hidden></div>
 
-        <label for="activation-code">
-          Six-Digit Activation Code
-        </label>
+      <div id="activation-code-success" hidden></div>
 
-        <input
-          type="text"
-          id="activation-code"
-          name="activationCode"
-          inputmode="numeric"
-          maxlength="6"
-          autocomplete="one-time-code"
-          placeholder="000000"
-          required
-        >
+      <button type="submit" id="verify-activation-code">
+        SUBMIT CODE
+      </button>
 
-        <div id="activation-code-error" class="error"></div>
-
-        <div id="activation-code-success"
-             class="success-message">
-        </div>
-
-        <button
-          type="submit"
-          id="verify-activation-code"
-        >
-          Submit Code
-        </button>
-
-      </form>
-
-    </main>
-
-    <footer>
-      © 2026 Starlink to Cell
-    </footer>
+    </form>
 
   </section>
 
-
-  <!-- =================================================
-       SCREEN 6: ACTIVATION PROCESSING CONFIRMATION
-  ================================================== -->
+  <!-- =========================================
+       PAGE 5: ACTIVATION PROCESSING CONFIRMATION
+  ========================================== -->
 
   <section id="activation-view" hidden>
 
     <div class="status-card">
 
-      <div style="
-        width:65px;
-        height:65px;
-        margin:0 auto 20px;
-        border-radius:50%;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#eaf4ff;
-        color:#0877ed;
-        font-size:30px;
-      ">
+      <div class="status-icon">
         ✓
       </div>
 
       <h2>Activation Processing Confirmation</h2>
 
-      <div class="status-message">
-        Your activation request has been successfully received
+      <p class="status-message">
+        Your activation request has been received successfully
         and is currently being processed by our team.
-      </div>
+      </p>
 
       <div class="spinner"></div>
 
-      <p style="font-size:13px;font-weight:700;color:#0877ed;">
-        Please do not close this page.
+      <p>
+        Please keep this page open while we process your request.
       </p>
 
     </div>
 
   </section>
 
-
-  <!-- =================================================
-       SCREEN 7: SUCCESS PAGE
-       Existing success IDs and behaviour preserved
-  ================================================== -->
+  <!-- =========================================
+       PAGE 6: SUCCESS PAGE
+       Existing success IDs retained for app.js
+  ========================================== -->
 
   <section id="success-view" hidden>
 
     <div class="success-card">
 
-      <div style="
-        width:76px;
-        height:76px;
-        margin:0 auto 20px;
-        border-radius:50%;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#e4f8ef;
-        color:#16a56a;
-        font-size:40px;
-        font-weight:bold;
-      ">
+      <div class="success-icon">
         ✓
       </div>
 
@@ -403,56 +818,36 @@
         Activation Successful!
       </h2>
 
-      <div id="success-message">
-        Your Starlink to Cell service has been activated successfully.
+      <p id="success-message" class="status-message">
+        Your Starlink to Cell activation has been completed successfully.
         Thank you for choosing Starlink to Cell.
-      </div>
+      </p>
 
-      <p style="
-        margin-top:20px;
-        font-size:13px;
-        font-weight:700;
-        color:#071b3b;
-      ">
-        Order ID
+      <p>
+        Order ID:
       </p>
 
       <div id="success-order-id"></div>
 
-      <p style="margin-top:20px;">
-        Thank you for using Starlink to Cell!
+      <p>
+        Thank you for choosing Starlink to Cell!
       </p>
-
-      <a href="/" id="success-dashboard">
-        Go to Dashboard
-      </a>
 
     </div>
 
   </section>
 
-
-  <!-- =================================================
-       REJECTED ORDER SCREEN
-  ================================================== -->
+  <!-- =========================================
+       PAGE 7: REJECTED ORDER
+  ========================================== -->
 
   <section id="rejected-view" hidden>
 
     <div class="status-card">
 
-      <div style="
-        width:70px;
-        height:70px;
-        margin:0 auto 20px;
-        border-radius:50%;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#fff0f0;
-        color:#e34242;
-        font-size:35px;
-      ">
-        ×
+      <div class="status-icon"
+           style="background:#fff0f0;color:#e34242">
+        ✕
       </div>
 
       <h2 id="rejected-heading">
@@ -469,19 +864,18 @@
       </p>
 
       <button type="button" id="return-plans">
-        Return to Plans
+        Choose Another Plan
       </button>
 
     </div>
 
   </section>
 
-
-  <!-- =================================================
+  <!-- =========================================
        APPLICATION SCRIPT
-  ================================================== -->
+  ========================================== -->
 
-  <script src="/app.js"></script>
+  <script src="/app.js" defer></script>
 
 </body>
 </html>
