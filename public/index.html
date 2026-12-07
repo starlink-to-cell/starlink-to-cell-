@@ -4,11 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
+
   <title>Starlink to Cell | Data Plans</title>
+
   <link rel="stylesheet" href="/style.css">
 
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
@@ -17,20 +21,46 @@
       font-family: Arial, sans-serif;
     }
 
-    .container { width: min(1100px, 92%); margin: auto; }
+    .container {
+      width: min(1100px, 92%);
+      margin: auto;
+    }
 
     header {
       padding: 22px 0;
       border-bottom: 1px solid #193653;
     }
 
-    .brand { font-size: 23px; font-weight: 800; color: #fff; }
-    .brand span { color: #20c8f5; }
+    .brand {
+      font-size: 23px;
+      font-weight: 800;
+      color: #fff;
+    }
 
-    .hero { text-align: center; padding: 55px 10px 35px; }
-    .hero h1 { font-size: clamp(30px, 6vw, 48px); margin: 0 0 15px; }
-    .hero p { color: #a9bfd5; line-height: 1.6; }
-    .eyebrow { color: #20c8f5; font-weight: bold; letter-spacing: 2px; }
+    .brand span {
+      color: #20c8f5;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 55px 10px 35px;
+    }
+
+    .hero h1 {
+      font-size: clamp(30px, 6vw, 48px);
+      margin: 0 0 15px;
+    }
+
+    .hero p {
+      color: #a9bfd5;
+      line-height: 1.6;
+    }
+
+    .eyebrow {
+      color: #20c8f5;
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
 
     .plans {
       display: grid;
@@ -49,10 +79,27 @@
       gap: 12px;
     }
 
-    .plan-card h3 { margin: 0; font-size: 21px; }
-    .plan-data { color: #20c8f5; font-size: 27px; font-weight: bold; }
-    .plan-detail { color: #a9bfd5; font-size: 14px; }
-    .plan-price { font-size: 23px; font-weight: bold; margin-top: 5px; }
+    .plan-card h3 {
+      margin: 0;
+      font-size: 21px;
+    }
+
+    .plan-data {
+      color: #20c8f5;
+      font-size: 27px;
+      font-weight: bold;
+    }
+
+    .plan-detail {
+      color: #a9bfd5;
+      font-size: 14px;
+    }
+
+    .plan-price {
+      font-size: 23px;
+      font-weight: bold;
+      margin-top: 5px;
+    }
 
     .free-badge {
       display: inline-block;
@@ -77,9 +124,19 @@
       font-size: 15px;
     }
 
-    button:hover { background: #61ddfa; }
-    button:disabled { opacity: .55; cursor: not-allowed; }
-    .secondary-btn { background: #263d56; color: white; }
+    button:hover {
+      background: #61ddfa;
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    .secondary-btn {
+      background: #263d56;
+      color: white;
+    }
 
     .panel {
       background: #10243c;
@@ -90,10 +147,19 @@
       max-width: 650px;
     }
 
-    .hidden { display: none !important; }
-    .field { margin: 16px 0; }
+    .hidden {
+      display: none !important;
+    }
 
-    label { display: block; margin-bottom: 7px; font-weight: bold; }
+    .field {
+      margin: 16px 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-weight: bold;
+    }
 
     input {
       width: 100%;
@@ -105,9 +171,8 @@
       font-size: 16px;
     }
 
-    input[type="file"] { padding: 10px; }
-
-    .field-help, .muted {
+    .field-help,
+    .muted {
       color: #a9bfd5;
       font-size: 13px;
       line-height: 1.6;
@@ -130,24 +195,6 @@
       border-radius: 10px;
     }
 
-    .payment-number {
-      font-size: 25px;
-      color: #20c8f5;
-      font-weight: bold;
-      overflow-wrap: anywhere;
-    }
-
-    .payment-amount { font-size: 32px; font-weight: bold; }
-
-    .instructions {
-      background: #091a2d;
-      border-radius: 10px;
-      padding: 17px;
-      margin: 20px 0;
-    }
-
-    .instructions li { margin: 10px 0; line-height: 1.5; }
-
     .status-message {
       padding: 14px;
       background: #091a2d;
@@ -156,9 +203,17 @@
       margin: 16px 0;
     }
 
-    .error { color: #ff8e8e; }
-    .success { color: #6be5ae; }
-    .center { text-align: center; }
+    .error {
+      color: #ff8e8e;
+    }
+
+    .success {
+      color: #6be5ae;
+    }
+
+    .center {
+      text-align: center;
+    }
 
     .loader {
       width: 35px;
@@ -170,7 +225,11 @@
       margin: 20px auto;
     }
 
-    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
 
     footer {
       border-top: 1px solid #193653;
@@ -187,7 +246,7 @@
       align-items: center;
     }
 
-    /* ACTIVATION CODE INPUT */
+    /* SIX-DIGIT ACTIVATION CODE */
 
     .activation-code-input {
       text-align: center;
@@ -208,11 +267,28 @@
     }
 
     @media(max-width: 500px) {
-      .hero { padding-top: 38px; }
-      .panel { padding: 18px; }
-      .topline { align-items: flex-start; flex-direction: column; }
-      .reference-boxes { gap: 8px; }
-      .reference-boxes input { width: 52px; height: 54px; }
+      .hero {
+        padding-top: 38px;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .topline {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .reference-boxes {
+        gap: 8px;
+      }
+
+      .reference-boxes input {
+        width: 52px;
+        height: 54px;
+      }
+
       .activation-code-input {
         font-size: 25px;
         letter-spacing: 7px;
@@ -222,44 +298,76 @@
 </head>
 
 <body>
+
 <header>
   <div class="container topline">
-    <div class="brand">STARLINK <span>TO CELL</span></div>
-    <div class="muted">Fast • Simple • Connected</div>
+    <div class="brand">
+      STARLINK <span>TO CELL</span>
+    </div>
+
+    <div class="muted">
+      Fast • Simple • Connected
+    </div>
   </div>
 </header>
 
 <main class="container">
 
   <!-- PLANS -->
+
   <section id="plans-view">
+
     <div class="hero">
-      <div class="eyebrow">STAY CONNECTED</div>
+
+      <div class="eyebrow">
+        STAY CONNECTED
+      </div>
+
       <h1>Choose Your Data Plan</h1>
-      <p>Select a plan that suits your needs and follow the steps to complete your order.</p>
+
+      <p>
+        Select a plan that suits your needs and follow the steps
+        to complete your order.
+      </p>
+
     </div>
 
     <div id="plans-container" class="plans">
+
       <div class="panel center">
         <div class="loader"></div>
         Loading available plans...
       </div>
+
     </div>
 
     <div id="plans-error" class="status-message error hidden"></div>
+
   </section>
 
+
   <!-- CUSTOMER DETAILS -->
+
   <section id="details-view" class="hidden">
+
     <div class="panel">
+
       <h2>Customer Details</h2>
-      <p class="muted">Enter your details to continue with your selected plan.</p>
+
+      <p class="muted">
+        Enter your details to continue with your selected plan.
+      </p>
 
       <div id="selected-plan-summary" class="status-message"></div>
 
       <form id="order-form">
+
         <div class="field">
-          <label id="phone-label" for="customer-phone">EcoCash Phone Number</label>
+
+          <label id="phone-label" for="customer-phone">
+            Customer Phone Number
+          </label>
+
           <input
             id="customer-phone"
             type="tel"
@@ -267,238 +375,289 @@
             autocomplete="tel"
             required
           >
-          <p class="field-help" id="phone-help">Enter a phone number where we can reach you.</p>
+
+          <p class="field-help" id="phone-help">
+            Enter a phone number where we can reach you.
+          </p>
+
         </div>
 
+
         <div class="field">
-          <label>Your 4-digit Customer Reference</label>
+
+          <label>
+            Your 4-digit Customer Reference
+          </label>
 
           <div class="reference-boxes" id="reference-boxes">
-            <input type="text" inputmode="numeric" maxlength="1" aria-label="Reference digit 1" required>
-            <input type="text" inputmode="numeric" maxlength="1" aria-label="Reference digit 2" required>
-            <input type="text" inputmode="numeric" maxlength="1" aria-label="Reference digit 3" required>
-            <input type="text" inputmode="numeric" maxlength="1" aria-label="Reference digit 4" required>
+
+            <input type="text" inputmode="numeric" maxlength="1"
+              aria-label="Reference digit 1" required>
+
+            <input type="text" inputmode="numeric" maxlength="1"
+              aria-label="Reference digit 2" required>
+
+            <input type="text" inputmode="numeric" maxlength="1"
+              aria-label="Reference digit 3" required>
+
+            <input type="text" inputmode="numeric" maxlength="1"
+              aria-label="Reference digit 4" required>
+
           </div>
 
           <p class="field-help">
-            This is an internal customer reference. Never enter your EcoCash PIN or OTP.
+            This is an internal customer reference.
+            Never enter your EcoCash PIN or OTP.
           </p>
+
         </div>
+
 
         <div id="order-error" class="status-message error hidden"></div>
 
         <button id="submit-order" type="submit" style="width:100%">
-          Continue to Payment
+          Submit Order
         </button>
 
-        <button type="button" id="cancel-order" class="secondary-btn" style="width:100%;margin-top:10px">
+        <button
+          type="button"
+          id="cancel-order"
+          class="secondary-btn"
+          style="width:100%;margin-top:10px"
+        >
           Back to Plans
         </button>
+
       </form>
+
     </div>
+
   </section>
 
-  <!-- PROCESSING -->
+
+  <!-- PREPARING ORDER -->
+
   <section id="processing-view" class="hidden">
+
     <div class="panel center">
+
       <div class="loader"></div>
+
+      <div class="eyebrow">
+        ORDER RECEIVED
+      </div>
+
       <h2>Preparing Your Order</h2>
-      <p class="muted">Please wait while we prepare your order.</p>
-    </div>
-  </section>
-
-  <!-- PAYMENT -->
-  <section id="payment-view" class="hidden">
-    <div class="panel">
-      <h2>Complete Your EcoCash Payment</h2>
-      <p class="muted">Use the payment details below to make your payment.</p>
 
       <div class="status-message">
-        <div class="muted">Selected Plan</div>
-        <strong id="payment-plan-name">-</strong>
+        Your order has been submitted successfully.
+        Our team is reviewing your request.
       </div>
 
-      <div class="field">
-        <div class="muted">Payment Amount</div>
-        <div class="payment-amount" id="payment-amount">-</div>
-      </div>
+      <p class="muted">
+        Please wait. This page will update automatically
+        when your order is ready for the next step.
+      </p>
 
-      <div class="field">
-        <div class="muted">EcoCash Receiving Number</div>
-        <div class="payment-number" id="payment-number">-</div>
-      </div>
-
-      <div class="field">
-        <div class="muted">Account Name</div>
-        <strong id="payment-account-name">-</strong>
-      </div>
-
-      <div class="instructions">
-        <strong>Payment Instructions</strong>
-        <ol>
-          <li>Send the exact payment amount using EcoCash to the receiving number displayed above.</li>
-          <li>Confirm the recipient account name before making payment.</li>
-          <li>Take a screenshot of your EcoCash payment confirmation.</li>
-          <li>Upload the screenshot below and submit it for verification.</li>
-        </ol>
-        <p id="admin-payment-instructions" class="field-help"></p>
-      </div>
-
-      <div class="field">
-        <div class="muted">Need help?</div>
-        <strong id="payment-support">Contact support</strong>
-      </div>
-
-      <form id="receipt-form">
-        <div class="field">
-          <label for="receipt-file">Upload Payment Screenshot</label>
-          <input
-            id="receipt-file"
-            type="file"
-            accept="image/jpeg,image/png,application/pdf"
-            required
-          >
-          <p class="field-help">Accepted formats: JPG, PNG or PDF. Maximum size: 5 MB.</p>
-        </div>
-
-        <div id="receipt-error" class="status-message error hidden"></div>
-
-        <button id="submit-receipt" type="submit" style="width:100%">
-          Submit Payment Screenshot
-        </button>
-      </form>
     </div>
+
   </section>
 
-  <!-- PAYMENT REVIEW -->
-  <section id="review-view" class="hidden">
-    <div class="panel center">
-      <div class="eyebrow">PAYMENT RECEIVED</div>
-      <h2>Payment Under Review</h2>
-      <div class="status-message">
-        Your screenshot has been submitted successfully. Our team will verify your payment.
-      </div>
-      <div class="loader"></div>
-      <p class="muted">Your order will update automatically after admin review.</p>
-    </div>
-  </section>
 
-  <!-- FREE TRIAL REVIEW -->
-  <section id="trial-view" class="hidden">
-    <div class="panel center">
-      <div class="eyebrow">FREE TRIAL REQUESTED</div>
-      <h2>Your Free Trial Request Is Received!</h2>
-      <div class="status-message">
-        Your request has been sent to our team. Please wait while your free trial is reviewed and activated.
-      </div>
-      <div class="loader"></div>
-      <p class="muted">Your order status will update automatically after activation.</p>
-    </div>
-  </section>
+  <!-- CODE ENTRY -->
 
-  <!-- ACTIVATION PROCESSING -->
-  <section id="activation-view" class="hidden">
-    <div class="panel center">
-      <div class="eyebrow">ORDER APPROVED</div>
-      <h2>Preparing Your Service</h2>
-      <div class="status-message">
-        Your order has been approved. Our team is preparing your internal activation code.
-      </div>
-      <div class="loader"></div>
-      <p class="muted">This page will update automatically when your activation code is ready.</p>
-    </div>
-  </section>
-
-  <!-- ACTIVATION CODE ENTRY -->
   <section id="code-entry-view" class="hidden">
+
     <div class="panel center">
-      <div class="eyebrow">ACTIVATION READY</div>
+
+      <div class="eyebrow">
+        ACTIVATION READY
+      </div>
 
       <h2>Enter Your Activation Code</h2>
 
       <p class="muted">
-        Your order has been approved. Enter the 8-digit internal activation code provided by Starlink to Cell.
+        Your order has been approved.
+        Enter the six-digit internal activation code
+        provided by Starlink to Cell.
       </p>
 
       <div class="status-message">
+
         <strong>Important:</strong>
+
         This is a Starlink to Cell internal activation code.
         It is not your EcoCash PIN or a third-party verification code.
+
       </div>
+
 
       <form id="activation-code-form">
 
         <div class="field">
-          <label for="activation-code">8-Digit Activation Code</label>
+
+          <label for="activation-code">
+            6-Digit Activation Code
+          </label>
 
           <input
             id="activation-code"
             class="activation-code-input"
             type="text"
             inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="8"
-            minlength="8"
-            pattern="[0-9]{8}"
-            placeholder="00000000"
+            autocomplete="off"
+            maxlength="6"
+            minlength="6"
+            pattern="[0-9]{6}"
+            placeholder="000000"
             required
           >
 
           <p class="field-help">
-            Enter all eight digits carefully.
+            Enter all six digits carefully.
           </p>
+
         </div>
 
-        <div id="activation-code-error" class="status-message error hidden"></div>
 
-        <div id="activation-code-success" class="status-message success hidden"></div>
+        <div id="activation-code-error"
+          class="status-message error hidden">
+        </div>
 
-        <button id="verify-activation-code" type="submit" style="width:100%">
-          Verify Activation Code
+        <div id="activation-code-success"
+          class="status-message success hidden">
+        </div>
+
+
+        <button
+          id="verify-activation-code"
+          type="submit"
+          style="width:100%"
+        >
+          Submit Activation Code
         </button>
 
       </form>
 
+
       <p class="muted">
-        If you have not received your code, please contact customer support.
+        If you have not received your code,
+        please contact customer support.
       </p>
+
     </div>
+
   </section>
 
-  <!-- SUCCESS -->
-  <section id="success-view" class="hidden">
+
+  <!-- VERIFYING CODE -->
+
+  <section id="activation-view" class="hidden">
+
     <div class="panel center">
-      <div class="eyebrow">ORDER COMPLETED</div>
-      <h1 class="success" id="success-heading">Activation Confirmed!</h1>
-      <div class="status-message" id="success-message">
-        Your order has been successfully activated. Thank you for choosing Starlink to Cell.
+
+      <div class="eyebrow">
+        CODE SUBMITTED
       </div>
-      <p class="muted">Keep your order details for your records.</p>
-      <p><strong>Order ID:</strong> <span id="success-order-id"></span></p>
-      <p class="success">Your service is now marked as activated.</p>
+
+      <div class="loader"></div>
+
+      <h2>Verifying Your Code...</h2>
+
+      <div class="status-message">
+        Your activation code has been submitted successfully.
+        Our team is checking it.
+      </div>
+
+      <p class="muted">
+        Please keep this page open.
+        You will be notified automatically once the verification
+        process is complete.
+      </p>
+
     </div>
+
   </section>
+
+
+  <!-- ACTIVATION SUCCESS -->
+
+  <section id="success-view" class="hidden">
+
+    <div class="panel center">
+
+      <div class="eyebrow">
+        ORDER COMPLETED
+      </div>
+
+      <h1 class="success" id="success-heading">
+        Activation Successful!
+      </h1>
+
+      <div class="status-message" id="success-message">
+        Your order has been successfully activated.
+        Thank you for choosing Starlink to Cell.
+      </div>
+
+      <p class="muted">
+        Keep your order details for your records.
+      </p>
+
+      <p>
+        <strong>Order ID:</strong>
+        <span id="success-order-id"></span>
+      </p>
+
+      <p class="success">
+        Your service is now marked as activated.
+      </p>
+
+    </div>
+
+  </section>
+
 
   <!-- REJECTED -->
+
   <section id="rejected-view" class="hidden">
+
     <div class="panel center">
-      <h2 class="error" id="rejected-heading">Order Could Not Be Approved</h2>
+
+      <h2 class="error" id="rejected-heading">
+        Order Could Not Be Approved
+      </h2>
+
       <div class="status-message" id="rejected-message">
         Please contact support for assistance.
       </div>
+
       <p id="rejected-support" class="muted"></p>
-      <button type="button" id="return-plans" class="secondary-btn">Return to Plans</button>
+
+      <button
+        type="button"
+        id="return-plans"
+        class="secondary-btn"
+      >
+        Return to Plans
+      </button>
+
     </div>
+
   </section>
 
 </main>
 
+
 <footer>
+
   <div class="container">
-    Starlink to Cell · Customer Payment Portal
+    Starlink to Cell · Customer Portal
   </div>
+
 </footer>
 
+
 <script src="/app.js"></script>
+
 </body>
 </html>
