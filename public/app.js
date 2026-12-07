@@ -1,940 +1,1080 @@
-```javascript
 "use strict";
 
-const API_BASE = "";
-const STORAGE_KEY = "stc_current_order";
-const MAX_RECEIPT_SIZE = 5 * 1024 * 1024;
+// =====================================================
+// STARLINK TO CELL - FRONTEND APPLICATION
+// =====================================================
 
-let availablePlans = [];
+const API_BASE = "";
+
+const STORAGE_KEY = "stc_current_order";
+
+const POLL_INTERVAL = 5000;
+
 let selectedPlan = null;
 let currentOrderId = null;
-let currentPaymentSettings = null;
-let statusTimer = null;
-let isSubmittingCode = false;
+let pollingTimer = null;
+let pollingInProgress = false;
 
-const $ = (id) => document.getElementById(id);
 
-/* ---------------------------
-   VIEW MANAGEMENT
----------------------------- */
+// =====================================================
+// HTML ELEMENTS
+// =====================================================
 
-function showView(viewId) {
-    const views = [
-        "plans-view",
-        "details-view",
-        "processing-view",
-        "payment-view",
-        "review-view",
-        "trial-view",
-        "activation-view",
-        "code-entry-view",
-        "success-view",
-        "rejected-view"
-    ];
+const elements = {
+  plansView: document.getElementById("plans-view"),
+  detailsView: document.getElementById("details-view"),
+  processingView: document.getElementById("processing-view"),
+  codeEntryView: document.getElementById("code-entry-view"),
+  activationView: document.getElementById("activation-view"),
+  successView: document.getElementById("success-view"),
+  rejectedView: document.getElementById("rejected-view"),
 
-    views.forEach((id) => {
-        const element = $(id);
-        if (element) element.classList.add("hidden");
-    });
+  plansContainer: document.getElementById("plans-container"),
+  plansError: document.getElementById("plans-error"),
 
-    const selectedView = $(viewId);
+  orderForm: document.getElementById("order-form"),
+  customerPhone: document.getElementById("customer-phone"),
+  referenceBoxes: document.getElementById("reference-boxes"),
+  selectedPlanSummary: document.getElementById("selected-plan-summary"),
+  orderError: document.getElementById("order-error"),
+  submitOrder: document.getElementById("submit-order"),
+  cancelOrder: document.getElementById("cancel-order"),
 
-    if (selectedView) {
-        selectedView.classList.remove("hidden");
+  activationForm: document.getElementById("activation-code-form"),
+  activationCode: document.getElementById("activation-code"),
+  activationCodeError: document.getElementById("activation-code-error"),
+  activationCodeSuccess: document.getElementById("activation-code-success"),
+  verifyActivationCode: document.getElementById("verify-activation-code"),
+
+  successHeading: document.getElementById("success-heading"),
+  successMessage: document.getElementById("success-message"),
+  successOrderId: document.getElementById("success-order-id"),
+
+  rejectedHeading: document.getElementById("rejected-heading"),
+  rejectedMessage: document.getElementById("rejected-message"),
+  rejectedSupport: document.getElementById("rejected-support"),
+
+  returnPlans: document.getElementById("return-plans")
+};
+
+
+// =====================================================
+// GENERAL HELPERS
+// =====================================================
+
+function showView(view) {
+  const views = [
+    elements.plansView,
+    elements.detailsView,
+    elements.processingView,
+    elements.codeEntryView,
+    elements.activationView,
+    elements.successView,
+    elements.rejectedView
+  ];
+
+  views.forEach(section => {
+    if (section) {
+      section.classList.add("hidden");
     }
+  });
 
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+  if (view) {
+    view.classList.remove("hidden");
+  }
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
-function showError(elementId, message) {
-    const element = $(elementId);
 
-    if (!element) return;
+function showError(element, message) {
+  if (!element) return;
 
-    element.textContent = message;
-    element.classList.remove("hidden");
+  element.textContent = message;
+  element.classList.remove("hidden");
 }
 
-function clearError(elementId) {
-    const element = $(elementId);
 
-    if (!element) return;
+function hideError(element) {
+  if (!element) return;
 
-    element.textContent = "";
-    element.classList.add("hidden");
+  element.textContent = "";
+  element.classList.add("hidden");
 }
 
-function formatMoney(amount, currency) {
-    const value = Number(amount);
 
-    if (!Number.isFinite(value)) {
-        return `${currency || ""} ${amount ?? ""}`.trim();
-    }
+function formatMoney(amount, currency = "USD") {
+  const value = Number(amount);
 
-    return `${currency || "USD"} ${value.toFixed(2)}`;
+  if (!Number.isFinite(value)) {
+    return "Contact administrator";
+  }
+
+  return `${currency} ${value.toFixed(2)}`;
 }
 
-function getPlanName(plan) {
-    return plan.name || plan.plan_name || "Data Plan";
-}
-
-function getPlanData(plan) {
-    return plan.data_size || plan.data_amount || plan.data || "";
-}
-
-function getPlanValidity(plan) {
-    const days =
-        plan.validity_days ||
-        plan.duration_days ||
-        plan.days;
-
-    if (days) return `${days} days`;
-
-    return plan.validity || plan.duration || "";
-}
-
-function getPlanPrice(plan) {
-    return Number(plan.price ?? plan.amount ?? 0);
-}
-
-function getPlanCurrency(plan) {
-    return plan.currency || "USD";
-}
-
-function isFreeTrial(plan) {
-    return getPlanPrice(plan) === 0;
-}
-
-/* ---------------------------
-   API REQUEST
----------------------------- */
 
 async function apiRequest(url, options = {}) {
-    const response = await fetch(`${API_BASE}${url}`, options);
-
-    let data = {};
-
-    try {
-        data = await response.json();
-    } catch {
-        data = {};
+  const response = await fetch(`${API_BASE}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
     }
+  });
 
-    if (!response.ok) {
-        throw new Error(
-            data.error ||
-            data.message ||
-            `Request failed (${response.status})`
-        );
-    }
+  let data = {};
 
-    return data;
-}
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
 
-/* ---------------------------
-   FOUR-DIGIT REFERENCE INPUT
----------------------------- */
-
-function setupReferenceBoxes() {
-    const container = $("reference-boxes");
-
-    if (!container) return;
-
-    const boxes = Array.from(
-        container.querySelectorAll("input")
+  if (!response.ok) {
+    throw new Error(
+      data.message ||
+      data.error ||
+      `Request failed (${response.status})`
     );
+  }
 
-    boxes.forEach((box, index) => {
+  if (data.success === false) {
+    throw new Error(
+      data.message ||
+      data.error ||
+      "The request could not be completed."
+    );
+  }
 
-        box.addEventListener("input", () => {
-
-            box.value = box.value
-                .replace(/\D/g, "")
-                .slice(-1);
-
-            if (box.value && index < boxes.length - 1) {
-                boxes[index + 1].focus();
-            }
-        });
-
-        box.addEventListener("keydown", (event) => {
-
-            if (
-                event.key === "Backspace" &&
-                !box.value &&
-                index > 0
-            ) {
-                boxes[index - 1].focus();
-            }
-
-            if (
-                event.key === "ArrowLeft" &&
-                index > 0
-            ) {
-                event.preventDefault();
-                boxes[index - 1].focus();
-            }
-
-            if (
-                event.key === "ArrowRight" &&
-                index < boxes.length - 1
-            ) {
-                event.preventDefault();
-                boxes[index + 1].focus();
-            }
-        });
-
-        box.addEventListener("paste", (event) => {
-
-            event.preventDefault();
-
-            const pasted = event.clipboardData
-                .getData("text")
-                .replace(/\D/g, "")
-                .slice(0, 4);
-
-            pasted.split("").forEach((digit, digitIndex) => {
-                if (boxes[digitIndex]) {
-                    boxes[digitIndex].value = digit;
-                }
-            });
-
-            const nextEmpty = boxes.find(
-                (item) => !item.value
-            );
-
-            if (nextEmpty) {
-                nextEmpty.focus();
-            } else if (boxes.length) {
-                boxes[boxes.length - 1].focus();
-            }
-        });
-    });
+  return data;
 }
 
-function getReferenceValue() {
-    const container = $("reference-boxes");
 
-    if (!container) return "";
+// =====================================================
+// PLAN HELPERS
+// =====================================================
 
-    return Array.from(
-        container.querySelectorAll("input")
-    ).map((box) => box.value).join("");
+function getPlanId(plan) {
+  return plan.id ?? plan.plan_id ?? plan.planId;
 }
 
-function clearReferenceBoxes() {
-    const container = $("reference-boxes");
 
-    if (!container) return;
-
-    container.querySelectorAll("input").forEach((box) => {
-        box.value = "";
-    });
+function getPlanName(plan) {
+  return (
+    plan.name ||
+    plan.plan_name ||
+    plan.title ||
+    "Data Plan"
+  );
 }
 
-/* ---------------------------
-   LOAD AND DISPLAY PLANS
----------------------------- */
+
+function getPlanData(plan) {
+  return (
+    plan.data ||
+    plan.data_amount ||
+    plan.amount ||
+    plan.dataAmount ||
+    ""
+  );
+}
+
+
+function getPlanValidity(plan) {
+  return (
+    plan.validity ||
+    plan.duration ||
+    plan.validity_period ||
+    ""
+  );
+}
+
+
+function getPlanPrice(plan) {
+  return Number(
+    plan.price ??
+    plan.amount ??
+    plan.cost ??
+    0
+  );
+}
+
+
+function isFreePlan(plan) {
+  return (
+    plan.is_free === true ||
+    plan.free === true ||
+    Number(getPlanPrice(plan)) === 0
+  );
+}
+
+
+function isPlanActive(plan) {
+  if (plan.is_active === false) return false;
+  if (plan.active === false) return false;
+
+  return true;
+}
+
+
+// =====================================================
+// LOAD AVAILABLE PLANS
+// =====================================================
 
 async function loadPlans() {
-    const container = $("plans-container");
+  if (!elements.plansContainer) return;
 
-    if (!container) return;
+  elements.plansContainer.innerHTML = `
+    <div class="panel center">
+      <div class="loader"></div>
+      Loading available plans...
+    </div>
+  `;
 
-    try {
+  hideError(elements.plansError);
 
-        const result = await apiRequest("/api/plans");
+  try {
+    const data = await apiRequest("/api/plans");
 
-        availablePlans = Array.isArray(result)
-            ? result
-            : result.plans || [];
+    const plans = Array.isArray(data)
+      ? data
+      : data.plans || data.data || [];
 
-        container.innerHTML = "";
+    if (!Array.isArray(plans) || plans.length === 0) {
+      elements.plansContainer.innerHTML = `
+        <div class="panel center">
+          <h3>No Plans Available</h3>
+          <p class="muted">
+            Please check again later.
+          </p>
+        </div>
+      `;
 
-        if (availablePlans.length === 0) {
-
-            container.innerHTML =
-                '<div class="panel center">No plans are currently available. Please check again later.</div>';
-
-            return;
-        }
-
-        availablePlans.forEach((plan) => {
-
-            const card = document.createElement("div");
-            card.className = "plan-card";
-
-            const name = document.createElement("h3");
-            name.textContent = getPlanName(plan);
-
-            const data = document.createElement("div");
-            data.className = "plan-data";
-            data.textContent =
-                getPlanData(plan) || getPlanName(plan);
-
-            const validity = document.createElement("div");
-            validity.className = "plan-detail";
-
-            validity.textContent =
-                `Validity: ${getPlanValidity(plan) || "As specified"}`;
-
-            const price = document.createElement("div");
-            price.className = "plan-price";
-
-            const button = document.createElement("button");
-            button.type = "button";
-
-            if (isFreeTrial(plan)) {
-
-                const badge = document.createElement("div");
-                badge.className = "free-badge";
-                badge.textContent = "FREE TRIAL";
-
-                price.textContent = "FREE";
-                button.textContent = "Activate Free Trial";
-
-                card.append(
-                    name,
-                    badge,
-                    data,
-                    validity,
-                    price,
-                    button
-                );
-
-            } else {
-
-                price.textContent = formatMoney(
-                    getPlanPrice(plan),
-                    getPlanCurrency(plan)
-                );
-
-                button.textContent = "Choose Plan";
-
-                card.append(
-                    name,
-                    data,
-                    validity,
-                    price,
-                    button
-                );
-            }
-
-            button.addEventListener("click", () => {
-                choosePlan(plan);
-            });
-
-            container.appendChild(card);
-        });
-
-    } catch (error) {
-
-        container.innerHTML = "";
-        showError("plans-error", error.message);
-    }
-}
-
-/* ---------------------------
-   SELECT PLAN
----------------------------- */
-
-function choosePlan(plan) {
-
-    selectedPlan = plan;
-
-    const free = isFreeTrial(plan);
-
-    const summary = $("selected-plan-summary");
-
-    if (summary) {
-        summary.textContent =
-            `${getPlanName(plan)} | ${getPlanData(plan)} | ` +
-            `${getPlanValidity(plan)} | ` +
-            (
-                free
-                    ? "FREE TRIAL"
-                    : formatMoney(
-                        getPlanPrice(plan),
-                        getPlanCurrency(plan)
-                    )
-            );
+      return;
     }
 
-    if ($("customer-phone")) {
-        $("customer-phone").value = "";
+    elements.plansContainer.innerHTML = "";
+
+    const activePlans = plans.filter(isPlanActive);
+
+    if (activePlans.length === 0) {
+      elements.plansContainer.innerHTML = `
+        <div class="panel center">
+          <h3>No Active Plans</h3>
+          <p class="muted">
+            Please check again later.
+          </p>
+        </div>
+      `;
+
+      return;
     }
 
-    clearReferenceBoxes();
-
-    if ($("phone-label")) {
-        $("phone-label").textContent = free
-            ? "Your Contact Phone Number"
-            : "EcoCash Phone Number";
-    }
-
-    if ($("phone-help")) {
-        $("phone-help").textContent = free
-            ? "Enter your phone number so our team can identify your request."
-            : "Enter the phone number associated with your EcoCash account.";
-    }
-
-    if ($("submit-order")) {
-        $("submit-order").textContent = free
-            ? "Activate Free Trial"
-            : "Continue";
-    }
-
-    clearError("order-error");
-
-    showView("details-view");
-
-    const container = $("reference-boxes");
-
-    if (container) {
-        const boxes = container.querySelectorAll("input");
-
-        if (boxes.length) {
-            boxes[0].focus();
-        }
-    }
-}
-
-/* ---------------------------
-   CREATE CUSTOMER ORDER
----------------------------- */
-
-const orderForm = $("order-form");
-
-if (orderForm) {
-
-    orderForm.addEventListener("submit", async (event) => {
-
-        event.preventDefault();
-
-        if (!selectedPlan) {
-            showError(
-                "order-error",
-                "Please select a plan first."
-            );
-            return;
-        }
-
-        const phone = $("customer-phone")?.value.trim() || "";
-        const reference = getReferenceValue();
-
-        const button = $("submit-order");
-
-        clearError("order-error");
-
-        if (!phone) {
-            showError(
-                "order-error",
-                "Please enter your contact phone number."
-            );
-            return;
-        }
-
-        if (!/^[0-9]{4}$/.test(reference)) {
-            showError(
-                "order-error",
-                "Please enter all four reference digits."
-            );
-            return;
-        }
-
-        if (button) {
-            button.disabled = true;
-            button.textContent = "Creating Order...";
-        }
-
-        showView("processing-view");
-
-        try {
-
-            const result = await apiRequest("/api/orders", {
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    phone,
-                    reference,
-                    planId: selectedPlan.id
-                })
-            });
-
-            const orderId =
-                result.id ||
-                result.orderId ||
-                result.order?.id;
-
-            if (!orderId) {
-                throw new Error(
-                    "The server did not return an order ID."
-                );
-            }
-
-            currentOrderId = orderId;
-
-            localStorage.setItem(
-                STORAGE_KEY,
-                currentOrderId
-            );
-
-            currentPaymentSettings = null;
-
-            await handleOrderStatus(
-                result.status || "preparing_order",
-                result
-            );
-
-            startStatusPolling();
-
-        } catch (error) {
-
-            showView("details-view");
-
-            showError(
-                "order-error",
-                error.message
-            );
-
-        } finally {
-
-            if (button) {
-                button.disabled = false;
-
-                button.textContent =
-                    isFreeTrial(selectedPlan)
-                        ? "Activate Free Trial"
-                        : "Continue";
-            }
-        }
+    activePlans.forEach(plan => {
+      const card = createPlanCard(plan);
+      elements.plansContainer.appendChild(card);
     });
+
+  } catch (error) {
+    console.error("Plan loading error:", error);
+
+    elements.plansContainer.innerHTML = `
+      <div class="panel center">
+        <h3>Unable to Load Plans</h3>
+        <p class="muted">
+          Please refresh the page and try again.
+        </p>
+        <button type="button" id="retry-plans">
+          Try Again
+        </button>
+      </div>
+    `;
+
+    const retryButton = document.getElementById("retry-plans");
+
+    if (retryButton) {
+      retryButton.addEventListener("click", loadPlans);
+    }
+
+    showError(
+      elements.plansError,
+      error.message || "Could not load available plans."
+    );
+  }
 }
 
-/* ---------------------------
-   SIX-DIGIT ACTIVATION INPUT
----------------------------- */
 
-function setupActivationCodeInput() {
+// =====================================================
+// CREATE PLAN CARD
+// =====================================================
 
-    const input = $("activation-code");
+function createPlanCard(plan) {
+  const card = document.createElement("div");
 
-    if (!input) return;
+  card.className = "plan-card";
 
-    input.setAttribute("maxlength", "6");
-    input.setAttribute("minlength", "6");
-    input.setAttribute("inputmode", "numeric");
-    input.setAttribute("pattern", "[0-9]{6}");
+  const name = getPlanName(plan);
+  const data = getPlanData(plan);
+  const validity = getPlanValidity(plan);
+  const price = getPlanPrice(plan);
+  const free = isFreePlan(plan);
 
+  const title = document.createElement("h3");
+  title.textContent = name;
+
+  const dataElement = document.createElement("div");
+  dataElement.className = "plan-data";
+  dataElement.textContent = data || "Data Plan";
+
+  const validityElement = document.createElement("div");
+  validityElement.className = "plan-detail";
+  validityElement.textContent = validity
+    ? `Validity: ${validity}`
+    : "";
+
+  const priceElement = document.createElement("div");
+  priceElement.className = "plan-price";
+  priceElement.textContent = free
+    ? "FREE"
+    : formatMoney(price, plan.currency || "USD");
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Select Plan";
+
+  button.addEventListener("click", () => {
+    selectPlan(plan);
+  });
+
+  card.appendChild(title);
+  card.appendChild(dataElement);
+
+  if (validity) {
+    card.appendChild(validityElement);
+  }
+
+  if (free) {
+    const badge = document.createElement("span");
+    badge.className = "free-badge";
+    badge.textContent = "FREE PLAN";
+
+    card.appendChild(badge);
+  }
+
+  card.appendChild(priceElement);
+  card.appendChild(button);
+
+  return card;
+}
+
+
+// =====================================================
+// SELECT PLAN
+// =====================================================
+
+function selectPlan(plan) {
+  selectedPlan = plan;
+
+  if (elements.selectedPlanSummary) {
+    const name = getPlanName(plan);
+    const data = getPlanData(plan);
+    const validity = getPlanValidity(plan);
+    const price = getPlanPrice(plan);
+
+    elements.selectedPlanSummary.textContent =
+      `${name} | ${data} | ${validity} | ${
+        isFreePlan(plan)
+          ? "FREE"
+          : formatMoney(price, plan.currency || "USD")
+      }`;
+  }
+
+  hideError(elements.orderError);
+
+  if (elements.customerPhone) {
+    elements.customerPhone.value = "";
+  }
+
+  if (elements.referenceBoxes) {
+    elements.referenceBoxes
+      .querySelectorAll("input")
+      .forEach(input => {
+        input.value = "";
+      });
+  }
+
+  showView(elements.detailsView);
+
+  if (elements.customerPhone) {
+    elements.customerPhone.focus();
+  }
+}
+
+
+// =====================================================
+// CUSTOMER REFERENCE
+// =====================================================
+
+function setupReferenceInputs() {
+  if (!elements.referenceBoxes) return;
+
+  const inputs = Array.from(
+    elements.referenceBoxes.querySelectorAll("input")
+  );
+
+  inputs.forEach((input, index) => {
     input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(0, 1);
 
-        input.value = input.value
-            .replace(/\D/g, "")
-            .slice(0, 6);
-
-        clearError("activation-code-error");
+      if (input.value && inputs[index + 1]) {
+        inputs[index + 1].focus();
+      }
     });
 
-    input.addEventListener("paste", (event) => {
-
-        event.preventDefault();
-
-        const pasted = event.clipboardData
-            .getData("text")
-            .replace(/\D/g, "")
-            .slice(0, 6);
-
-        input.value = pasted;
-
-        clearError("activation-code-error");
+    input.addEventListener("keydown", event => {
+      if (
+        event.key === "Backspace" &&
+        !input.value &&
+        inputs[index - 1]
+      ) {
+        inputs[index - 1].focus();
+      }
     });
-}
 
-/* ---------------------------
-   SUBMIT ACTIVATION CODE
----------------------------- */
+    input.addEventListener("paste", event => {
+      event.preventDefault();
 
-const activationForm = $("activation-code-form");
+      const pasted = (
+        event.clipboardData ||
+        window.clipboardData
+      ).getData("text");
 
-if (activationForm) {
+      const digits = pasted.replace(/\D/g, "").slice(0, 4);
 
-    activationForm.addEventListener("submit", async (event) => {
+      inputs.forEach((box, i) => {
+        box.value = digits[i] || "";
+      });
 
-        event.preventDefault();
+      const nextEmpty = inputs.find(box => !box.value);
 
-        if (isSubmittingCode) return;
-
-        clearError("activation-code-error");
-
-        if (!currentOrderId) {
-            showError(
-                "activation-code-error",
-                "Your order could not be found. Please refresh the page."
-            );
-            return;
-        }
-
-        const input = $("activation-code");
-        const button = $("verify-activation-code");
-
-        if (!input) return;
-
-        const code = input.value.trim();
-
-        if (!/^[0-9]{6}$/.test(code)) {
-
-            showError(
-                "activation-code-error",
-                "Please enter the complete six-digit activation code."
-            );
-
-            input.focus();
-            return;
-        }
-
-        isSubmittingCode = true;
-
-        if (button) {
-            button.disabled = true;
-            button.textContent = "Submitting Code...";
-        }
-
-        try {
-
-            const result = await apiRequest(
-                `/api/orders/${encodeURIComponent(currentOrderId)}/submit-code`,
-                {
-                    method: "POST",
-
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-
-                    body: JSON.stringify({
-                        code: code
-                    })
-                }
-            );
-
-            if (
-                result.status === "code_submitted" ||
-                result.success === true
-            ) {
-
-                input.value = "";
-
-                // Do not show success here.
-                // The admin must approve through Telegram.
-
-                await handleOrderStatus(
-                    "code_submitted",
-                    result
-                );
-
-                startStatusPolling();
-
-            } else {
-
-                throw new Error(
-                    result.message ||
-                    "Could not submit your activation code."
-                );
-            }
-
-        } catch (error) {
-
-            showError(
-                "activation-code-error",
-                error.message
-            );
-
-            input.value = "";
-            input.focus();
-
-        } finally {
-
-            isSubmittingCode = false;
-
-            if (button) {
-                button.disabled = false;
-                button.textContent = "Submit Activation Code";
-            }
-        }
+      if (nextEmpty) {
+        nextEmpty.focus();
+      } else if (inputs.length) {
+        inputs[inputs.length - 1].focus();
+      }
     });
+  });
 }
 
-/* ---------------------------
-   CHECK ORDER STATUS
----------------------------- */
 
-async function refreshOrderStatus() {
+function getCustomerReference() {
+  if (!elements.referenceBoxes) return "";
 
-    if (!currentOrderId) return;
+  const inputs = Array.from(
+    elements.referenceBoxes.querySelectorAll("input")
+  );
 
-    try {
-
-        const result = await apiRequest(
-            `/api/orders/${encodeURIComponent(currentOrderId)}`
-        );
-
-        const orderData = result.order || result;
-
-        currentPaymentSettings =
-            result.payment_snapshot ||
-            result.paymentSnapshot ||
-            orderData.payment_snapshot ||
-            orderData.paymentSnapshot ||
-            currentPaymentSettings;
-
-        await handleOrderStatus(
-            result.status || orderData.status,
-            {
-                ...orderData,
-                ...result
-            }
-        );
-
-    } catch (error) {
-
-        console.error(
-            "Could not refresh order status:",
-            error
-        );
-    }
+  return inputs.map(input => input.value).join("");
 }
 
-/* ---------------------------
-   HANDLE ORDER STATUS
----------------------------- */
 
-async function handleOrderStatus(status, orderData = {}) {
+// =====================================================
+// SUBMIT CUSTOMER ORDER
+// =====================================================
 
-    if (!status) return;
+async function submitOrder(event) {
+  event.preventDefault();
 
-    switch (status) {
+  hideError(elements.orderError);
 
-        // CUSTOMER HAS JUST SUBMITTED AN ORDER.
-
-        case "preparing_order":
-        case "trial_pending":
-        case "pending_payment":
-
-            showView("processing-view");
-
-            break;
-
-        // ADMIN HAS ALLOWED CODE ENTRY.
-
-        case "awaiting_code":
-
-            clearError("activation-code-error");
-
-            showView("code-entry-view");
-
-            break;
-
-        // CUSTOMER SUBMITTED CODE.
-        // WAIT FOR ADMIN DECISION.
-
-        case "code_submitted":
-
-            if ($("activation-view")) {
-
-                const eyebrow =
-                    $("activation-view").querySelector(".eyebrow");
-
-                const heading =
-                    $("activation-view").querySelector("h2");
-
-                const message =
-                    $("activation-view").querySelector(".status-message");
-
-                if (eyebrow) {
-                    eyebrow.textContent = "CODE SUBMITTED";
-                }
-
-                if (heading) {
-                    heading.textContent = "Verifying Your Code...";
-                }
-
-                if (message) {
-                    message.textContent =
-                        "Your activation code has been submitted successfully. Our team is checking it. Please wait.";
-                }
-            }
-
-            showView("activation-view");
-
-            break;
-
-        // SUCCESS ONLY AFTER TELEGRAM ADMIN APPROVAL.
-
-        case "activated":
-
-            stopStatusPolling();
-
-            if ($("success-order-id")) {
-                $("success-order-id").textContent =
-                    currentOrderId || "";
-            }
-
-            if ($("success-heading")) {
-                $("success-heading").textContent =
-                    "Activation Successful!";
-            }
-
-            if ($("success-message")) {
-                $("success-message").textContent =
-                    "Your activation code has been confirmed and your order is now activated. Thank you for choosing Starlink to Cell.";
-            }
-
-            showView("success-view");
-
-            break;
-
-        // ADMIN REJECTED THE ORDER.
-
-        case "rejected":
-
-            stopStatusPolling();
-
-            if ($("rejected-heading")) {
-                $("rejected-heading").textContent =
-                    "Order Could Not Be Approved";
-            }
-
-            if ($("rejected-message")) {
-                $("rejected-message").textContent =
-                    "Your request could not be approved. Please contact support for assistance.";
-            }
-
-            if ($("rejected-support")) {
-                $("rejected-support").textContent =
-                    currentPaymentSettings?.support_contact ||
-                    "Please contact customer support.";
-            }
-
-            showView("rejected-view");
-
-            break;
-
-        default:
-
-            console.warn(
-                "Unknown order status:",
-                status
-            );
-    }
-}
-
-/* ---------------------------
-   RESTORE ORDER AFTER REFRESH
----------------------------- */
-
-async function restoreExistingOrder() {
-
-    const savedOrderId = localStorage.getItem(STORAGE_KEY);
-
-    if (!savedOrderId) {
-        showView("plans-view");
-        return;
-    }
-
-    currentOrderId = savedOrderId;
-
-    showView("processing-view");
-
-    await refreshOrderStatus();
-
-    startStatusPolling();
-}
-
-/* ---------------------------
-   AUTOMATIC STATUS REFRESH
----------------------------- */
-
-function startStatusPolling() {
-
-    stopStatusPolling();
-
-    statusTimer = setInterval(() => {
-        refreshOrderStatus();
-    }, 5000);
-}
-
-function stopStatusPolling() {
-
-    if (statusTimer) {
-        clearInterval(statusTimer);
-        statusTimer = null;
-    }
-}
-
-/* ---------------------------
-   NAVIGATION
----------------------------- */
-
-const cancelButton = $("cancel-order");
-
-if (cancelButton) {
-
-    cancelButton.addEventListener("click", () => {
-
-        selectedPlan = null;
-
-        showView("plans-view");
-    });
-}
-
-const returnPlansButton = $("return-plans");
-
-if (returnPlansButton) {
-
-    returnPlansButton.addEventListener("click", () => {
-
-        stopStatusPolling();
-
-        currentOrderId = null;
-        currentPaymentSettings = null;
-        selectedPlan = null;
-
-        localStorage.removeItem(STORAGE_KEY);
-
-        showView("plans-view");
-    });
-}
-
-/* ---------------------------
-   START WEBSITE
----------------------------- */
-
-async function startWebsite() {
-
-    setupReferenceBoxes();
-
-    setupActivationCodeInput();
-
-    await loadPlans();
-
-    await restoreExistingOrder();
-}
-
-if (document.readyState === "loading") {
-
-    document.addEventListener(
-        "DOMContentLoaded",
-        startWebsite
+  if (!selectedPlan) {
+    showError(
+      elements.orderError,
+      "Please select a data plan first."
     );
 
-} else {
+    return;
+  }
 
-    startWebsite();
+  const phone = elements.customerPhone
+    ? elements.customerPhone.value.trim()
+    : "";
+
+  const reference = getCustomerReference();
+
+  if (!phone) {
+    showError(
+      elements.orderError,
+      "Please enter your phone number."
+    );
+
+    return;
+  }
+
+  if (!/^[0-9+\-\s()]{7,20}$/.test(phone)) {
+    showError(
+      elements.orderError,
+      "Please enter a valid phone number."
+    );
+
+    return;
+  }
+
+  if (!/^[0-9]{4}$/.test(reference)) {
+    showError(
+      elements.orderError,
+      "Please enter your complete 4-digit customer reference."
+    );
+
+    return;
+  }
+
+  const planId = getPlanId(selectedPlan);
+
+  if (!planId) {
+    showError(
+      elements.orderError,
+      "The selected plan is invalid. Please select another plan."
+    );
+
+    return;
+  }
+
+  if (elements.submitOrder) {
+    elements.submitOrder.disabled = true;
+    elements.submitOrder.textContent = "Submitting Order...";
+  }
+
+  try {
+    const data = await apiRequest("/api/orders", {
+      method: "POST",
+
+      body: JSON.stringify({
+        phone,
+        reference,
+        planId
+      })
+    });
+
+    const order = data.order || data.data || data;
+
+    const orderId =
+      order.id ||
+      order.orderId ||
+      order.order_id ||
+      data.orderId ||
+      data.order_id;
+
+    if (!orderId) {
+      throw new Error(
+        "The server did not return an order ID. Please contact support."
+      );
+    }
+
+    currentOrderId = String(orderId);
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        orderId: currentOrderId
+      })
+    );
+
+    showView(elements.processingView);
+
+    startPolling();
+
+  } catch (error) {
+    console.error("Order submission error:", error);
+
+    showError(
+      elements.orderError,
+      error.message || "Could not create your order. Please try again."
+    );
+
+  } finally {
+    if (elements.submitOrder) {
+      elements.submitOrder.disabled = false;
+      elements.submitOrder.textContent = "Submit Order";
+    }
+  }
 }
-```
+
+
+// =====================================================
+// SIX-DIGIT CODE INPUT
+// =====================================================
+
+function setupActivationCodeInput() {
+  if (!elements.activationCode) return;
+
+  elements.activationCode.addEventListener("input", () => {
+    elements.activationCode.value =
+      elements.activationCode.value
+        .replace(/\D/g, "")
+        .slice(0, 6);
+
+    hideError(elements.activationCodeError);
+    hideError(elements.activationCodeSuccess);
+  });
+
+  elements.activationCode.addEventListener("paste", event => {
+    event.preventDefault();
+
+    const pasted = (
+      event.clipboardData ||
+      window.clipboardData
+    ).getData("text");
+
+    elements.activationCode.value =
+      pasted.replace(/\D/g, "").slice(0, 6);
+  });
+}
+
+
+// =====================================================
+// SUBMIT ACTIVATION CODE
+// =====================================================
+
+async function submitActivationCode(event) {
+  event.preventDefault();
+
+  hideError(elements.activationCodeError);
+  hideError(elements.activationCodeSuccess);
+
+  if (!currentOrderId) {
+    showError(
+      elements.activationCodeError,
+      "Your order could not be found. Please contact support."
+    );
+
+    return;
+  }
+
+  const code = elements.activationCode
+    ? elements.activationCode.value.trim()
+    : "";
+
+  if (!/^[0-9]{6}$/.test(code)) {
+    showError(
+      elements.activationCodeError,
+      "Please enter a valid six-digit activation code."
+    );
+
+    return;
+  }
+
+  if (elements.verifyActivationCode) {
+    elements.verifyActivationCode.disabled = true;
+    elements.verifyActivationCode.textContent = "Submitting Code...";
+  }
+
+  try {
+    await apiRequest(
+      `/api/orders/${encodeURIComponent(currentOrderId)}/submit-code`,
+      {
+        method: "POST",
+
+        body: JSON.stringify({
+          code: code,
+          activationCode: code
+        })
+      }
+    );
+
+    // Do not automatically activate the order.
+    // The admin must manually confirm the code in Telegram.
+
+    if (elements.activationCode) {
+      elements.activationCode.value = "";
+    }
+
+    showView(elements.activationView);
+
+    startPolling();
+
+    // Immediately check the latest order status.
+    pollOrderStatus();
+
+  } catch (error) {
+    console.error("Code submission error:", error);
+
+    showError(
+      elements.activationCodeError,
+      error.message || "Could not submit your code. Please try again."
+    );
+
+  } finally {
+    if (elements.verifyActivationCode) {
+      elements.verifyActivationCode.disabled = false;
+      elements.verifyActivationCode.textContent = "Submit Activation Code";
+    }
+  }
+}
+
+
+// =====================================================
+// GET CURRENT ORDER
+// =====================================================
+
+async function getCurrentOrder() {
+  if (!currentOrderId) {
+    throw new Error("No active order.");
+  }
+
+  return await apiRequest(
+    `/api/orders/${encodeURIComponent(currentOrderId)}`
+  );
+}
+
+
+// =====================================================
+// EXTRACT ORDER STATUS
+// =====================================================
+
+function getOrderStatus(data) {
+  const order = data.order || data.data || data;
+
+  return String(
+    order.status ||
+    data.status ||
+    ""
+  ).toLowerCase();
+}
+
+
+// =====================================================
+// UPDATE ORDER DISPLAY
+// =====================================================
+
+function updateOrderDisplay(data) {
+  const order = data.order || data.data || data;
+
+  const status = getOrderStatus(data);
+
+  switch (status) {
+
+    // -----------------------------------------------
+    // ORDER RECEIVED
+    // -----------------------------------------------
+
+    case "preparing_order":
+    case "pending":
+    case "processing":
+
+      showView(elements.processingView);
+
+      break;
+
+
+    // -----------------------------------------------
+    // ADMIN HAS ALLOWED CODE ENTRY
+    // -----------------------------------------------
+
+    case "awaiting_code":
+
+      showView(elements.codeEntryView);
+
+      hideError(elements.activationCodeError);
+      hideError(elements.activationCodeSuccess);
+
+      if (elements.activationCode) {
+        elements.activationCode.value = "";
+      }
+
+      if (elements.verifyActivationCode) {
+        elements.verifyActivationCode.disabled = false;
+        elements.verifyActivationCode.textContent =
+          "Submit Activation Code";
+      }
+
+      break;
+
+
+    // -----------------------------------------------
+    // CUSTOMER HAS SUBMITTED CODE
+    // -----------------------------------------------
+
+    case "code_submitted":
+
+      showView(elements.activationView);
+
+      break;
+
+
+    // -----------------------------------------------
+    // ORDER ACTIVATED BY ADMIN
+    // -----------------------------------------------
+
+    case "activated":
+
+      stopPolling();
+
+      if (elements.successHeading) {
+        elements.successHeading.textContent =
+          "Activation Successful!";
+      }
+
+      if (elements.successMessage) {
+        elements.successMessage.textContent =
+          "Your activation has been confirmed successfully. Thank you for choosing Starlink to Cell.";
+      }
+
+      if (elements.successOrderId) {
+        elements.successOrderId.textContent =
+          order.id || currentOrderId || "";
+      }
+
+      showView(elements.successView);
+
+      break;
+
+
+    // -----------------------------------------------
+    // ORDER REJECTED
+    // -----------------------------------------------
+
+    case "rejected":
+
+      stopPolling();
+
+      if (elements.rejectedHeading) {
+        elements.rejectedHeading.textContent =
+          "Order Could Not Be Approved";
+      }
+
+      if (elements.rejectedMessage) {
+        elements.rejectedMessage.textContent =
+          "Your order could not be approved. Please contact our support team for assistance.";
+      }
+
+      if (elements.rejectedSupport) {
+        elements.rejectedSupport.textContent =
+          "Thank you for your understanding.";
+      }
+
+      showView(elements.rejectedView);
+
+      break;
+
+
+    // -----------------------------------------------
+    // UNKNOWN STATUS
+    // -----------------------------------------------
+
+    default:
+
+      console.warn(
+        "Unrecognized order status:",
+        status
+      );
+
+      break;
+  }
+}
+
+
+// =====================================================
+// POLL ORDER STATUS
+// =====================================================
+
+async function pollOrderStatus() {
+  if (!currentOrderId || pollingInProgress) {
+    return;
+  }
+
+  pollingInProgress = true;
+
+  try {
+    const data = await getCurrentOrder();
+
+    updateOrderDisplay(data);
+
+  } catch (error) {
+    console.error("Order status check error:", error);
+
+    // Keep polling if a temporary network error occurs.
+  } finally {
+    pollingInProgress = false;
+  }
+}
+
+
+// =====================================================
+// START AUTOMATIC POLLING
+// =====================================================
+
+function startPolling() {
+  stopPolling();
+
+  if (!currentOrderId) return;
+
+  pollOrderStatus();
+
+  pollingTimer = setInterval(() => {
+    pollOrderStatus();
+  }, POLL_INTERVAL);
+}
+
+
+// =====================================================
+// STOP AUTOMATIC POLLING
+// =====================================================
+
+function stopPolling() {
+  if (pollingTimer) {
+    clearInterval(pollingTimer);
+    pollingTimer = null;
+  }
+}
+
+
+// =====================================================
+// RESTORE PREVIOUS ORDER
+// =====================================================
+
+function restorePreviousOrder() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+
+  if (!saved) {
+    return false;
+  }
+
+  try {
+    const order = JSON.parse(saved);
+
+    if (!order || !order.orderId) {
+      localStorage.removeItem(STORAGE_KEY);
+      return false;
+    }
+
+    currentOrderId = String(order.orderId);
+
+    showView(elements.processingView);
+
+    startPolling();
+
+    return true;
+
+  } catch (error) {
+    console.error("Saved order restoration error:", error);
+
+    localStorage.removeItem(STORAGE_KEY);
+
+    return false;
+  }
+}
+
+
+// =====================================================
+// CANCEL ORDER / RETURN TO PLANS
+// =====================================================
+
+function returnToPlans() {
+  stopPolling();
+
+  currentOrderId = null;
+  selectedPlan = null;
+
+  localStorage.removeItem(STORAGE_KEY);
+
+  if (elements.orderForm) {
+    elements.orderForm.reset();
+  }
+
+  if (elements.activationForm) {
+    elements.activationForm.reset();
+  }
+
+  hideError(elements.orderError);
+  hideError(elements.activationCodeError);
+  hideError(elements.activationCodeSuccess);
+
+  showView(elements.plansView);
+
+  loadPlans();
+}
+
+
+// =====================================================
+// EVENT LISTENERS
+// =====================================================
+
+function setupEventListeners() {
+
+  // Customer order form
+
+  if (elements.orderForm) {
+    elements.orderForm.addEventListener(
+      "submit",
+      submitOrder
+    );
+  }
+
+
+  // Activation code form
+
+  if (elements.activationForm) {
+    elements.activationForm.addEventListener(
+      "submit",
+      submitActivationCode
+    );
+  }
+
+
+  // Cancel order
+
+  if (elements.cancelOrder) {
+    elements.cancelOrder.addEventListener(
+      "click",
+      returnToPlans
+    );
+  }
+
+
+  // Return to plans after rejection
+
+  if (elements.returnPlans) {
+    elements.returnPlans.addEventListener(
+      "click",
+      returnToPlans
+    );
+  }
+
+
+  // Customer reference inputs
+
+  setupReferenceInputs();
+
+
+  // Activation code input
+
+  setupActivationCodeInput();
+}
+
+
+// =====================================================
+// APPLICATION STARTUP
+// =====================================================
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  setupEventListeners();
+
+  const restored = restorePreviousOrder();
+
+  if (!restored) {
+    showView(elements.plansView);
+    loadPlans();
+  }
+
+});
+
+
+// =====================================================
+// END OF APPLICATION
+// =====================================================
