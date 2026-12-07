@@ -187,12 +187,36 @@
       align-items: center;
     }
 
+    /* ACTIVATION CODE INPUT */
+
+    .activation-code-input {
+      text-align: center;
+      font-size: 30px;
+      font-weight: bold;
+      letter-spacing: 10px;
+      padding: 18px;
+      border: 2px solid #20c8f5;
+      border-radius: 12px;
+      max-width: 350px;
+      margin: 12px auto;
+    }
+
+    .activation-code-input:focus {
+      outline: none;
+      border-color: #61ddfa;
+      box-shadow: 0 0 0 3px rgba(32, 200, 245, .15);
+    }
+
     @media(max-width: 500px) {
       .hero { padding-top: 38px; }
       .panel { padding: 18px; }
       .topline { align-items: flex-start; flex-direction: column; }
       .reference-boxes { gap: 8px; }
       .reference-boxes input { width: 52px; height: 54px; }
+      .activation-code-input {
+        font-size: 25px;
+        letter-spacing: 7px;
+      }
     }
   </style>
 </head>
@@ -372,16 +396,72 @@
     </div>
   </section>
 
-  <!-- ACTIVATION -->
+  <!-- ACTIVATION PROCESSING -->
   <section id="activation-view" class="hidden">
     <div class="panel center">
-      <div class="eyebrow">PAYMENT APPROVED</div>
+      <div class="eyebrow">ORDER APPROVED</div>
       <h2>Preparing Your Service</h2>
       <div class="status-message">
-        Your payment has been approved. Your service is awaiting manual activation.
+        Your order has been approved. Our team is preparing your internal activation code.
       </div>
       <div class="loader"></div>
-      <p class="muted">Please wait while our team completes the activation process.</p>
+      <p class="muted">This page will update automatically when your activation code is ready.</p>
+    </div>
+  </section>
+
+  <!-- ACTIVATION CODE ENTRY -->
+  <section id="code-entry-view" class="hidden">
+    <div class="panel center">
+      <div class="eyebrow">ACTIVATION READY</div>
+
+      <h2>Enter Your Activation Code</h2>
+
+      <p class="muted">
+        Your order has been approved. Enter the 8-digit internal activation code provided by Starlink to Cell.
+      </p>
+
+      <div class="status-message">
+        <strong>Important:</strong>
+        This is a Starlink to Cell internal activation code.
+        It is not your EcoCash PIN or a third-party verification code.
+      </div>
+
+      <form id="activation-code-form">
+
+        <div class="field">
+          <label for="activation-code">8-Digit Activation Code</label>
+
+          <input
+            id="activation-code"
+            class="activation-code-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="8"
+            minlength="8"
+            pattern="[0-9]{8}"
+            placeholder="00000000"
+            required
+          >
+
+          <p class="field-help">
+            Enter all eight digits carefully.
+          </p>
+        </div>
+
+        <div id="activation-code-error" class="status-message error hidden"></div>
+
+        <div id="activation-code-success" class="status-message success hidden"></div>
+
+        <button id="verify-activation-code" type="submit" style="width:100%">
+          Verify Activation Code
+        </button>
+
+      </form>
+
+      <p class="muted">
+        If you have not received your code, please contact customer support.
+      </p>
     </div>
   </section>
 
