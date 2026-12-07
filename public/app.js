@@ -14,6 +14,7 @@ let selectedPlan = null;
 let currentOrderId = null;
 let pollingTimer = null;
 let pollingInProgress = false;
+let activeView = null;
 
 
 // =====================================================
@@ -63,6 +64,10 @@ const elements = {
 // =====================================================
 
 function showView(view) {
+  if (!view || activeView === view) {
+    return;
+  }
+
   const views = [
     elements.plansView,
     elements.detailsView,
@@ -79,9 +84,9 @@ function showView(view) {
     }
   });
 
-  if (view) {
-    view.classList.remove("hidden");
-  }
+  view.classList.remove("hidden");
+
+  activeView = view;
 
   window.scrollTo({
     top: 0,
@@ -686,8 +691,7 @@ async function submitActivationCode(event) {
       }
     );
 
-    // Do not automatically activate the order.
-    // The admin must manually confirm the code in Telegram.
+    // Admin must manually confirm the code in Telegram.
 
     if (elements.activationCode) {
       elements.activationCode.value = "";
@@ -697,7 +701,6 @@ async function submitActivationCode(event) {
 
     startPolling();
 
-    // Immediately check the latest order status.
     pollOrderStatus();
 
   } catch (error) {
@@ -711,7 +714,8 @@ async function submitActivationCode(event) {
   } finally {
     if (elements.verifyActivationCode) {
       elements.verifyActivationCode.disabled = false;
-      elements.verifyActivationCode.textContent = "Submit Activation Code";
+      elements.verifyActivationCode.textContent =
+        "Submit Activation Code";
     }
   }
 }
@@ -775,24 +779,30 @@ function updateOrderDisplay(data) {
     // ADMIN HAS ALLOWED CODE ENTRY
     // -----------------------------------------------
 
-    case "awaiting_code":
+    case "awaiting_code": {
+
+      const enteringCodeAlready =
+        activeView === elements.codeEntryView;
 
       showView(elements.codeEntryView);
 
-      hideError(elements.activationCodeError);
-      hideError(elements.activationCodeSuccess);
+      // Only reset messages and button state when
+      // entering this screen for the first time.
+      // NEVER clear the code during automatic polling.
 
-      if (elements.activationCode) {
-        elements.activationCode.value = "";
-      }
+      if (!enteringCodeAlready) {
+        hideError(elements.activationCodeError);
+        hideError(elements.activationCodeSuccess);
 
-      if (elements.verifyActivationCode) {
-        elements.verifyActivationCode.disabled = false;
-        elements.verifyActivationCode.textContent =
-          "Submit Activation Code";
+        if (elements.verifyActivationCode) {
+          elements.verifyActivationCode.disabled = false;
+          elements.verifyActivationCode.textContent =
+            "Submit Activation Code";
+        }
       }
 
       break;
+    }
 
 
     // -----------------------------------------------
@@ -897,7 +907,8 @@ async function pollOrderStatus() {
   } catch (error) {
     console.error("Order status check error:", error);
 
-    // Keep polling if a temporary network error occurs.
+    // Continue polling after temporary network errors.
+
   } finally {
     pollingInProgress = false;
   }
@@ -1006,17 +1017,12 @@ function returnToPlans() {
 
 function setupEventListeners() {
 
-  // Customer order form
-
   if (elements.orderForm) {
     elements.orderForm.addEventListener(
       "submit",
       submitOrder
     );
   }
-
-
-  // Activation code form
 
   if (elements.activationForm) {
     elements.activationForm.addEventListener(
@@ -1025,18 +1031,12 @@ function setupEventListeners() {
     );
   }
 
-
-  // Cancel order
-
   if (elements.cancelOrder) {
     elements.cancelOrder.addEventListener(
       "click",
       returnToPlans
     );
   }
-
-
-  // Return to plans after rejection
 
   if (elements.returnPlans) {
     elements.returnPlans.addEventListener(
@@ -1045,13 +1045,7 @@ function setupEventListeners() {
     );
   }
 
-
-  // Customer reference inputs
-
   setupReferenceInputs();
-
-
-  // Activation code input
 
   setupActivationCodeInput();
 }
