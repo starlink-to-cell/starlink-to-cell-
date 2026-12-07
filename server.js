@@ -1,3 +1,4 @@
+```javascript
 require("dotenv").config();
 
 const express = require("express");
@@ -32,10 +33,6 @@ const ADMIN_ID = String(process.env.TELEGRAM_ADMIN_ID || "");
 
 let bot = null;
 
-const CODE_EXPIRY_MINUTES = 30;
-const MAX_CODE_ATTEMPTS = 5;
-const LOCK_MINUTES = 15;
-
 // =====================================================
 // MIDDLEWARE
 // =====================================================
@@ -56,7 +53,6 @@ app.use("/api/", rateLimit({
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// Extra protection for activation-code attempts.
 const activationLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -150,12 +146,13 @@ async function initializeDatabase() {
             plan_id INTEGER,
             plan_snapshot JSONB,
             payment_snapshot JSONB,
-            status TEXT DEFAULT 'pending_payment',
+            status TEXT DEFAULT 'preparing_order',
             receipt BYTEA,
             receipt_mimetype TEXT,
             receipt_name TEXT,
             uploaded_at TIMESTAMP,
             activation_confirmed BOOLEAN DEFAULT FALSE,
+            activation_code TEXT,
             activation_code_hash TEXT,
             activation_code_expires_at TIMESTAMP,
             activation_attempts INTEGER DEFAULT 0,
@@ -165,9 +162,7 @@ async function initializeDatabase() {
         )
     `);
 
-    // =================================================
-    // ADD MISSING PLAN COLUMNS
-    // =================================================
+    // Add missing plan columns.
 
     const planColumns = [
         ["name", "TEXT"],
@@ -186,9 +181,7 @@ async function initializeDatabase() {
         );
     }
 
-    // =================================================
-    // ADD MISSING ORDER COLUMNS
-    // =================================================
+    // Add missing order columns.
 
     const orderColumns = [
         ["phone", "TEXT"],
@@ -197,12 +190,13 @@ async function initializeDatabase() {
         ["plan_id", "INTEGER"],
         ["plan_snapshot", "JSONB"],
         ["payment_snapshot", "JSONB"],
-        ["status", "TEXT DEFAULT 'pending_payment'"],
+        ["status", "TEXT DEFAULT 'preparing_order'"],
         ["receipt", "BYTEA"],
         ["receipt_mimetype", "TEXT"],
         ["receipt_name", "TEXT"],
         ["uploaded_at", "TIMESTAMP"],
         ["activation_confirmed", "BOOLEAN DEFAULT FALSE"],
+        ["activation_code", "TEXT"],
         ["activation_code_hash", "TEXT"],
         ["activation_code_expires_at", "TIMESTAMP"],
         ["activation_attempts", "INTEGER DEFAULT 0"],
@@ -218,7 +212,7 @@ async function initializeDatabase() {
         );
     }
 
-    // Synchronize old phone columns.
+    // Synchronize legacy phone columns.
 
     await pool.query(`
         UPDATE orders
@@ -246,7 +240,7 @@ async function initializeDatabase() {
         "ALTER TABLE orders ALTER COLUMN reference DROP NOT NULL"
     );
 
-    // Ensure activation fields have safe defaults.
+    // Fill missing activation defaults.
 
     await pool.query(`
         UPDATE orders
@@ -260,7 +254,7 @@ async function initializeDatabase() {
         WHERE activation_confirmed IS NULL
     `);
 
-    // Seed plans if database is empty.
+    // Seed plans only if none exist.
 
     const count = await pool.query(
         "SELECT COUNT(*) FROM plans"
@@ -269,7 +263,6 @@ async function initializeDatabase() {
     if (Number(count.rows[0].count) === 0) {
 
         for (const plan of DEFAULT_PLANS) {
-
             await pool.query(
                 `INSERT INTO plans
                 (name, data_amount, validity, price, currency, active)
@@ -306,8 +299,8 @@ function isAdmin(msg) {
 async function sendAdminMessage(message, options) {
 
     if (!bot || !ADMIN_ID) {
-        console.log("Telegram notification skipped:", message);
-        return;
+        console.log("Telegram notification skipped.");
+        return false;
     }
 
     try {
@@ -316,8 +309,12 @@ async function sendAdminMessage(message, options) {
             message,
             options || {}
         );
+
+        return true;
+
     } catch (error) {
         console.error("Telegram error:", error.message);
+        return false;
     }
 }
 
@@ -336,101 +333,6 @@ async function getOrder(orderId) {
 }
 
 // =====================================================
-// ACTIVATION CODE SECURITY
-// =====================================================
-
-function generateActivationCode() {
-    return crypto.randomInt(10000000, 100000000).toString();
-}
-
-function hashActivationCode(code) {
-
-    const salt = crypto.randomBytes(16);
-
-    const hash = crypto.scryptSync(
-        code,
-        salt,
-        64
-    );
-
-    return salt.toString("hex") + ":" + hash.toString("hex");
-}
-
-function verifyActivationCode(code, storedHash) {
-
-    try {
-
-        const parts = String(storedHash).split(":");
-
-        if (parts.length !== 2) {
-            return false;
-        }
-
-        const salt = Buffer.from(parts[0], "hex");
-        const originalHash = Buffer.from(parts[1], "hex");
-
-        const suppliedHash = crypto.scryptSync(
-            code,
-            salt,
-            64
-        );
-
-        if (originalHash.length !== suppliedHash.length) {
-            return false;
-        }
-
-        return crypto.timingSafeEqual(
-            originalHash,
-            suppliedHash
-        );
-
-    } catch (error) {
-        console.error("Code verification error:", error);
-        return false;
-    }
-}
-
-// =====================================================
-// GENERATE CODE FOR AN ORDER
-// =====================================================
-
-async function generateCodeForOrder(orderId) {
-
-    const order = await getOrder(orderId);
-
-    if (!order) {
-        throw new Error("Order not found.");
-    }
-
-    if (order.status === "activated") {
-        throw new Error("This order is already activated.");
-    }
-
-    if (order.status === "rejected") {
-        throw new Error("This order was rejected.");
-    }
-
-    const code = generateActivationCode();
-    const codeHash = hashActivationCode(code);
-
-    await pool.query(
-        `UPDATE orders
-         SET activation_code_hash = $1,
-             activation_code_expires_at =
-                 CURRENT_TIMESTAMP + INTERVAL '${CODE_EXPIRY_MINUTES} minutes',
-             activation_attempts = 0,
-             activation_locked_until = NULL,
-             status = 'awaiting_code',
-             activation_confirmed = FALSE,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2`,
-        [codeHash, orderId]
-    );
-
-    return code;
-}
-
-// =====================================================
 // DATABASE-COMPATIBLE ORDER INSERT
 // =====================================================
 
@@ -446,7 +348,6 @@ async function insertOrder(data) {
     );
 
     const values = {
-
         id: data.id,
 
         phone: data.phone,
@@ -467,6 +368,7 @@ async function insertOrder(data) {
         status: data.status,
 
         activation_confirmed: false,
+        activation_code: null,
         activation_attempts: 0,
 
         created_at: new Date(),
@@ -488,9 +390,7 @@ async function insertOrder(data) {
         if (Object.prototype.hasOwnProperty.call(values, name)) {
 
             columns.push('"' + name + '"');
-
             parameters.push(values[name]);
-
             placeholders.push("$" + parameters.length);
 
         } else if (
@@ -562,7 +462,7 @@ async function insertOrder(data) {
 }
 
 // =====================================================
-// TELEGRAM ORDER NOTIFICATION
+// TELEGRAM: NEW ORDER NOTIFICATION
 // =====================================================
 
 async function notifyAdminAboutOrder(order) {
@@ -578,19 +478,21 @@ async function notifyAdminAboutOrder(order) {
         "Validity: " + (plan.validity || "Unknown"),
         "Price: " + (plan.currency || "USD") + " " +
             Number(plan.price || 0).toFixed(2),
-        "EcoCash Phone: " +
+        "Customer phone: " +
             (order.customer_phone || order.phone || "Unknown"),
         "Reference: " + (order.reference || "Unknown"),
         "",
-        "Process the order, then generate its internal activation code."
+        "Status: Preparing Your Order",
+        "",
+        "Process this order before allowing code entry."
     ].join("\n");
 
     const keyboard = {
         inline_keyboard: [
             [
                 {
-                    text: "🔑 Generate Activation Code",
-                    callback_data: "activate:" + order.id
+                    text: "✅ Allow Code Entry",
+                    callback_data: "allowcode:" + order.id
                 },
                 {
                     text: "❌ Reject",
@@ -640,12 +542,10 @@ function initializeTelegramBot() {
             msg.chat.id,
 
             "🚀 STARLINK TO CELL ADMIN\n\n" +
-
             "ORDER COMMANDS\n" +
             "/pending\n" +
             "/sales\n" +
             "/order ORDER_ID\n\n" +
-
             "PLAN COMMANDS\n" +
             "/plans\n" +
             "/price ID AMOUNT\n" +
@@ -654,14 +554,14 @@ function initializeTelegramBot() {
             "/planvalidity ID VALIDITY\n" +
             "/planactive ID on\n" +
             "/planactive ID off\n\n" +
-
             "ACTIVATION PROCESS\n" +
             "1. Process the customer order.\n" +
-            "2. Click Generate Activation Code.\n" +
-            "3. Send the generated code to the customer.\n" +
-            "4. Customer enters the code on the website.\n\n" +
-
-            "Codes expire after 30 minutes."
+            "2. Click Allow Code Entry.\n" +
+            "3. Send the customer a six-digit code by SMS.\n" +
+            "4. Customer enters the code on the website.\n" +
+            "5. Check the submitted code here.\n" +
+            "6. Click Mark Order Activated if correct.\n" +
+            "7. Click Wrong Code if incorrect."
         );
     });
 
@@ -935,7 +835,9 @@ function initializeTelegramBot() {
         }
     });
 
-    // TELEGRAM CALLBACK BUTTONS
+    // =================================================
+    // TELEGRAM BUTTON ACTIONS
+    // =================================================
 
     bot.on("callback_query", async function(query) {
 
@@ -954,7 +856,7 @@ function initializeTelegramBot() {
                 });
             }
 
-            const parts = query.data.split(":");
+            const parts = String(query.data || "").split(":");
 
             const action = parts[0];
             const orderId = parts[1];
@@ -962,48 +864,31 @@ function initializeTelegramBot() {
             const order = await getOrder(orderId);
 
             if (!order) {
-
                 return bot.answerCallbackQuery(query.id, {
                     text: "Order not found.",
                     show_alert: true
                 });
             }
 
-            // GENERATE ACTIVATION CODE
+            // ALLOW CODE ENTRY
 
-            if (action === "activate") {
+            if (action === "allowcode") {
 
-                if (order.status === "rejected") {
-
+                if (order.status !== "preparing_order") {
                     return bot.answerCallbackQuery(query.id, {
-                        text: "This order was rejected.",
+                        text: "This order is no longer awaiting approval.",
                         show_alert: true
                     });
                 }
 
-                if (order.status === "activated") {
-
-                    return bot.answerCallbackQuery(query.id, {
-                        text: "Already activated.",
-                        show_alert: true
-                    });
-                }
-
-                const code = await generateCodeForOrder(orderId);
-
-                await bot.sendMessage(
-                    query.message.chat.id,
-
-                    "🔑 ACTIVATION CODE GENERATED\n\n" +
-                    "Order ID:\n" + orderId + "\n\n" +
-                    "Customer phone:\n" +
-                    (order.customer_phone || order.phone || "Unknown") +
-                    "\n\n" +
-                    "INTERNAL ACTIVATION CODE:\n" +
-                    code + "\n\n" +
-                    "Send this code to the customer.\n" +
-                    "The customer must enter it on your website.\n\n" +
-                    "⏱ Expires in " + CODE_EXPIRY_MINUTES + " minutes."
+                await pool.query(
+                    `UPDATE orders
+                     SET status = 'awaiting_code',
+                         activation_code = NULL,
+                         activation_confirmed = FALSE,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1`,
+                    [orderId]
                 );
 
                 await bot.editMessageReplyMarkup(
@@ -1014,8 +899,108 @@ function initializeTelegramBot() {
                     }
                 ).catch(function() {});
 
+                await bot.sendMessage(
+                    query.message.chat.id,
+
+                    "✅ CODE ENTRY ALLOWED\n\n" +
+                    "Order ID:\n" + orderId + "\n\n" +
+                    "Customer phone:\n" +
+                    (order.customer_phone || order.phone || "Unknown") +
+                    "\n\n" +
+                    "Send the customer their six-digit activation code by SMS.\n" +
+                    "The customer can now enter it on the website."
+                );
+
                 await bot.answerCallbackQuery(query.id, {
-                    text: "Activation code generated."
+                    text: "Code entry allowed."
+                });
+
+            // MARK ORDER ACTIVATED
+
+            } else if (action === "markactivated") {
+
+                if (order.status !== "code_submitted") {
+                    return bot.answerCallbackQuery(query.id, {
+                        text: "There is no submitted code awaiting confirmation.",
+                        show_alert: true
+                    });
+                }
+
+                await pool.query(
+                    `UPDATE orders
+                     SET status = 'activated',
+                         activation_confirmed = TRUE,
+                         activation_code = NULL,
+                         activation_code_hash = NULL,
+                         activation_code_expires_at = NULL,
+                         activation_attempts = 0,
+                         activation_locked_until = NULL,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1
+                       AND status = 'code_submitted'`,
+                    [orderId]
+                );
+
+                await bot.editMessageReplyMarkup(
+                    { inline_keyboard: [] },
+                    {
+                        chat_id: query.message.chat.id,
+                        message_id: query.message.message_id
+                    }
+                ).catch(function() {});
+
+                await bot.sendMessage(
+                    query.message.chat.id,
+
+                    "🎉 ACTIVATION CONFIRMED\n\n" +
+                    "Order ID:\n" + orderId + "\n\n" +
+                    "The website will now display Activation Successful!"
+                );
+
+                await bot.answerCallbackQuery(query.id, {
+                    text: "Order activated successfully."
+                });
+
+            // WRONG CODE
+
+            } else if (action === "wrongcode") {
+
+                if (order.status !== "code_submitted") {
+                    return bot.answerCallbackQuery(query.id, {
+                        text: "This order has no code awaiting review.",
+                        show_alert: true
+                    });
+                }
+
+                await pool.query(
+                    `UPDATE orders
+                     SET status = 'awaiting_code',
+                         activation_code = NULL,
+                         activation_attempts = COALESCE(activation_attempts, 0) + 1,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1
+                       AND status = 'code_submitted'`,
+                    [orderId]
+                );
+
+                await bot.editMessageReplyMarkup(
+                    { inline_keyboard: [] },
+                    {
+                        chat_id: query.message.chat.id,
+                        message_id: query.message.message_id
+                    }
+                ).catch(function() {});
+
+                await bot.sendMessage(
+                    query.message.chat.id,
+
+                    "⚠️ CODE MARKED AS INCORRECT\n\n" +
+                    "Order ID:\n" + orderId + "\n\n" +
+                    "The customer can submit another six-digit code."
+                );
+
+                await bot.answerCallbackQuery(query.id, {
+                    text: "Wrong code recorded. Customer can try again."
                 });
 
             // REJECT ORDER
@@ -1023,7 +1008,6 @@ function initializeTelegramBot() {
             } else if (action === "reject") {
 
                 if (order.status === "activated") {
-
                     return bot.answerCallbackQuery(query.id, {
                         text: "This order is already activated.",
                         show_alert: true
@@ -1034,6 +1018,7 @@ function initializeTelegramBot() {
                     `UPDATE orders
                      SET status = 'rejected',
                          activation_confirmed = FALSE,
+                         activation_code = NULL,
                          activation_code_hash = NULL,
                          activation_code_expires_at = NULL,
                          updated_at = CURRENT_TIMESTAMP
@@ -1051,7 +1036,7 @@ function initializeTelegramBot() {
 
                 await bot.sendMessage(
                     query.message.chat.id,
-                    "❌ Order rejected:\n" + orderId
+                    "❌ ORDER REJECTED\n\nOrder ID:\n" + orderId
                 );
 
                 await bot.answerCallbackQuery(query.id, {
@@ -1199,7 +1184,6 @@ app.post("/api/orders", async function(req, res) {
         }
 
         const plan = planResult.rows[0];
-
         const orderId = crypto.randomUUID();
 
         const planSnapshot = {
@@ -1211,9 +1195,7 @@ app.post("/api/orders", async function(req, res) {
             currency: plan.currency
         };
 
-        const status = Number(plan.price) === 0
-            ? "trial_pending"
-            : "pending_payment";
+        // All orders begin with Preparing Your Order.
 
         const savedOrder = await insertOrder({
             id: orderId,
@@ -1221,7 +1203,7 @@ app.post("/api/orders", async function(req, res) {
             reference: reference,
             planId: plan.id,
             planSnapshot: planSnapshot,
-            status: status
+            status: "preparing_order"
         });
 
         notifyAdminAboutOrder(savedOrder).catch(function(error) {
@@ -1283,9 +1265,6 @@ app.get("/api/orders/:id", async function(req, res) {
             activation_confirmed: order.activation_confirmed
         };
 
-        // Return status both at the top level and inside order.
-        // The frontend currently expects result.status.
-
         res.json({
             success: true,
             id: order.id,
@@ -1308,184 +1287,175 @@ app.get("/api/orders/:id", async function(req, res) {
 });
 
 // =====================================================
-// API: VERIFY CUSTOMER ACTIVATION CODE
+// API: CUSTOMER SUBMITS SIX-DIGIT CODE
 // =====================================================
 
-app.post(
-    "/api/orders/:id/verify-code",
-    activationLimiter,
-    async function(req, res) {
+async function submitActivationCode(req, res) {
 
-        try {
+    try {
 
-            const orderId = req.params.id;
+        const orderId = req.params.id;
 
-            const code = String(
-                req.body.code || req.body.activationCode || ""
-            ).trim();
+        const code = String(
+            req.body.code || req.body.activationCode || ""
+        ).trim();
 
-            if (!/^[0-9]{8}$/.test(code)) {
+        if (!/^[0-9]{6}$/.test(code)) {
 
-                return res.status(400).json({
-                    success: false,
-                    message: "Enter a valid 8-digit activation code."
-                });
-            }
+            return res.status(400).json({
+                success: false,
+                message: "Enter exactly six digits."
+            });
+        }
 
-            const order = await getOrder(orderId);
+        const order = await getOrder(orderId);
 
-            if (!order) {
+        if (!order) {
 
-                return res.status(404).json({
-                    success: false,
-                    message: "Order not found."
-                });
-            }
+            return res.status(404).json({
+                success: false,
+                message: "Order not found."
+            });
+        }
 
-            if (order.status === "activated") {
-
-                return res.json({
-                    success: true,
-                    status: "activated",
-                    message: "This order is already activated."
-                });
-            }
-
-            if (order.status === "rejected") {
-
-                return res.status(400).json({
-                    success: false,
-                    message: "This order cannot be activated."
-                });
-            }
-
-            if (order.status !== "awaiting_code") {
-
-                return res.status(400).json({
-                    success: false,
-                    status: order.status,
-                    message: "Your order is not ready for activation-code verification."
-                });
-            }
-
-            if (
-                order.activation_locked_until &&
-                new Date(order.activation_locked_until) > new Date()
-            ) {
-
-                return res.status(429).json({
-                    success: false,
-                    message: "Too many incorrect attempts. Please try again later."
-                });
-            }
-
-            if (
-                !order.activation_code_expires_at ||
-                new Date(order.activation_code_expires_at) < new Date()
-            ) {
-
-                return res.status(400).json({
-                    success: false,
-                    message: "Your activation code has expired. Contact customer support."
-                });
-            }
-
-            if (!order.activation_code_hash) {
-
-                return res.status(400).json({
-                    success: false,
-                    message: "No activation code is available for this order."
-                });
-            }
-
-            const valid = verifyActivationCode(
-                code,
-                order.activation_code_hash
-            );
-
-            if (!valid) {
-
-                const attempts = Number(order.activation_attempts || 0) + 1;
-
-                if (attempts >= MAX_CODE_ATTEMPTS) {
-
-                    await pool.query(
-                        `UPDATE orders
-                         SET activation_attempts = $1,
-                             activation_locked_until =
-                                 CURRENT_TIMESTAMP +
-                                 INTERVAL '${LOCK_MINUTES} minutes',
-                             updated_at = CURRENT_TIMESTAMP
-                         WHERE id = $2`,
-                        [attempts, orderId]
-                    );
-
-                    return res.status(429).json({
-                        success: false,
-                        message: "Too many incorrect attempts. Verification is locked temporarily."
-                    });
-                }
-
-                await pool.query(
-                    `UPDATE orders
-                     SET activation_attempts = $1,
-                         updated_at = CURRENT_TIMESTAMP
-                     WHERE id = $2`,
-                    [attempts, orderId]
-                );
-
-                return res.status(400).json({
-                    success: false,
-                    message: "Incorrect activation code. Please check and try again."
-                });
-            }
-
-            // Correct code: activate order.
-
-            const updateResult = await pool.query(
-                `UPDATE orders
-                 SET status = 'activated',
-                     activation_confirmed = TRUE,
-                     activation_code_hash = NULL,
-                     activation_code_expires_at = NULL,
-                     activation_attempts = 0,
-                     activation_locked_until = NULL,
-                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1
-                   AND status = 'awaiting_code'
-                 RETURNING id`,
-                [orderId]
-            );
-
-            if (!updateResult.rowCount) {
-
-                return res.status(409).json({
-                    success: false,
-                    message: "The order status changed. Please refresh and try again."
-                });
-            }
-
-            sendAdminMessage(
-                "✅ CUSTOMER ACTIVATED SUCCESSFULLY\n\n" +
-                "Order ID:\n" + orderId
-            );
+        if (order.status === "activated") {
 
             return res.json({
                 success: true,
                 status: "activated",
-                message: "Activation successful. Your order is complete."
-            });
-
-        } catch (error) {
-
-            console.error("Activation verification error:", error);
-
-            return res.status(500).json({
-                success: false,
-                message: "Could not verify the activation code. Please try again."
+                message: "This order is already activated."
             });
         }
+
+        if (order.status === "rejected") {
+
+            return res.status(400).json({
+                success: false,
+                status: "rejected",
+                message: "This order has been rejected."
+            });
+        }
+
+        if (order.status !== "awaiting_code") {
+
+            return res.status(400).json({
+                success: false,
+                status: order.status,
+                message: "Your order is not ready for code entry."
+            });
+        }
+
+        // Store the customer's submitted six-digit code.
+        // The code is never returned to the customer through the API.
+
+        const updateResult = await pool.query(
+            `UPDATE orders
+             SET activation_code = $1,
+                 status = 'code_submitted',
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2
+               AND status = 'awaiting_code'
+             RETURNING id`,
+            [code, orderId]
+        );
+
+        if (!updateResult.rowCount) {
+
+            return res.status(409).json({
+                success: false,
+                message: "Your order status changed. Please refresh and try again."
+            });
+        }
+
+        const plan = order.plan_snapshot || {};
+
+        const telegramMessage = [
+            "🔐 CUSTOMER ACTIVATION CODE SUBMITTED",
+            "",
+            "Order ID:",
+            orderId,
+            "",
+            "Customer phone:",
+            order.customer_phone || order.phone || "Unknown",
+            "",
+            "Plan:",
+            plan.name || "Unknown",
+            "",
+            "SUBMITTED SIX-DIGIT CODE:",
+            code,
+            "",
+            "Check this code against the code you sent to the customer.",
+            "",
+            "If correct, click Mark Order Activated.",
+            "If incorrect, click Wrong Code."
+        ].join("\n");
+
+        const keyboard = {
+            inline_keyboard: [
+                [
+                    {
+                        text: "✅ Mark Order Activated",
+                        callback_data: "markactivated:" + orderId
+                    }
+                ],
+                [
+                    {
+                        text: "⚠️ Wrong Code",
+                        callback_data: "wrongcode:" + orderId
+                    }
+                ],
+                [
+                    {
+                        text: "❌ Reject Order",
+                        callback_data: "reject:" + orderId
+                    }
+                ]
+            ]
+        };
+
+        const notified = await sendAdminMessage(
+            telegramMessage,
+            { reply_markup: keyboard }
+        );
+
+        if (!notified) {
+            console.error(
+                "Could not notify admin about submitted code for order:",
+                orderId
+            );
+        }
+
+        return res.json({
+            success: true,
+            status: "code_submitted",
+            message: "Your code has been submitted. Please wait while it is checked."
+        });
+
+    } catch (error) {
+
+        console.error("Submit activation code error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Could not submit your code. Please try again."
+        });
     }
+}
+
+// New frontend route.
+
+app.post(
+    "/api/orders/:id/submit-code",
+    activationLimiter,
+    submitActivationCode
+);
+
+// Compatibility route for older frontend versions.
+
+app.post(
+    "/api/orders/:id/verify-code",
+    activationLimiter,
+    submitActivationCode
 );
 
 // =====================================================
@@ -1574,3 +1544,4 @@ async function shutdown() {
 
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+```
