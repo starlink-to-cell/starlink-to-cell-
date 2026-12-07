@@ -9,8 +9,13 @@ let selectedPlan = null;
 let currentOrderId = null;
 let currentPaymentSettings = null;
 let statusTimer = null;
+let isVerifyingCode = false;
 
 const $ = (id) => document.getElementById(id);
+
+/* ---------------------------
+   VIEW MANAGEMENT
+---------------------------- */
 
 function showView(viewId) {
   const views = [
@@ -21,6 +26,7 @@ function showView(viewId) {
     "review-view",
     "trial-view",
     "activation-view",
+    "code-entry-view",
     "success-view",
     "rejected-view"
   ];
@@ -90,6 +96,10 @@ function isFreeTrial(plan) {
   return getPlanPrice(plan) === 0;
 }
 
+/* ---------------------------
+   API REQUEST
+---------------------------- */
+
 async function apiRequest(url, options = {}) {
   const response = await fetch(`${API_BASE}${url}`, options);
 
@@ -117,9 +127,10 @@ async function apiRequest(url, options = {}) {
 ---------------------------- */
 
 function setupReferenceBoxes() {
-  const boxes = Array.from(
-    $("reference-boxes").querySelectorAll("input")
-  );
+  const container = $("reference-boxes");
+  if (!container) return;
+
+  const boxes = Array.from(container.querySelectorAll("input"));
 
   boxes.forEach((box, index) => {
     box.addEventListener("input", () => {
@@ -144,7 +155,10 @@ function setupReferenceBoxes() {
         boxes[index - 1].focus();
       }
 
-      if (event.key === "ArrowRight" && index < boxes.length - 1) {
+      if (
+        event.key === "ArrowRight" &&
+        index < boxes.length - 1
+      ) {
         event.preventDefault();
         boxes[index + 1].focus();
       }
@@ -176,15 +190,19 @@ function setupReferenceBoxes() {
 }
 
 function getReferenceValue() {
+  const container = $("reference-boxes");
+  if (!container) return "";
+
   return Array.from(
-    $("reference-boxes").querySelectorAll("input")
+    container.querySelectorAll("input")
   ).map((box) => box.value).join("");
 }
 
 function clearReferenceBoxes() {
-  const boxes = $("reference-boxes").querySelectorAll("input");
+  const container = $("reference-boxes");
+  if (!container) return;
 
-  boxes.forEach((box) => {
+  container.querySelectorAll("input").forEach((box) => {
     box.value = "";
   });
 }
@@ -276,7 +294,9 @@ function choosePlan(plan) {
   $("selected-plan-summary").textContent =
     `${getPlanName(plan)} | ${getPlanData(plan)} | ` +
     `${getPlanValidity(plan)} | ` +
-    (free ? "FREE TRIAL" : formatMoney(getPlanPrice(plan), getPlanCurrency(plan)));
+    (free
+      ? "FREE TRIAL"
+      : formatMoney(getPlanPrice(plan), getPlanCurrency(plan)));
 
   $("customer-phone").value = "";
   clearReferenceBoxes();
@@ -294,10 +314,11 @@ function choosePlan(plan) {
     : "Continue to Payment";
 
   clearError("order-error");
+
   showView("details-view");
 
   const boxes = $("reference-boxes").querySelectorAll("input");
-  boxes[0].focus();
+  if (boxes.length) boxes[0].focus();
 }
 
 /* ---------------------------
@@ -347,11 +368,16 @@ $("order-form").addEventListener("submit", async (event) => {
       })
     });
 
-    if (!result.id) {
+    const orderId =
+      result.id ||
+      result.orderId ||
+      result.order?.id;
+
+    if (!orderId) {
       throw new Error("The server did not return an order ID.");
     }
 
-    currentOrderId = result.id;
+    currentOrderId = orderId;
 
     localStorage.setItem(STORAGE_KEY, currentOrderId);
 
@@ -435,7 +461,10 @@ $("receipt-form").addEventListener("submit", async (event) => {
   clearError("receipt-error");
 
   if (!currentOrderId) {
-    showError("receipt-error", "Your order could not be found. Please start again.");
+    showError(
+      "receipt-error",
+      "Your order could not be found. Please start again."
+    );
     return;
   }
 
@@ -454,12 +483,18 @@ $("receipt-form").addEventListener("submit", async (event) => {
   ];
 
   if (!allowedTypes.includes(file.type)) {
-    showError("receipt-error", "Only JPG, PNG or PDF files are accepted.");
+    showError(
+      "receipt-error",
+      "Only JPG, PNG or PDF files are accepted."
+    );
     return;
   }
 
   if (file.size > MAX_RECEIPT_SIZE) {
-    showError("receipt-error", "Your file is too large. Maximum size is 5 MB.");
+    showError(
+      "receipt-error",
+      "Your file is too large. Maximum size is 5 MB."
+    );
     return;
   }
 
@@ -494,6 +529,125 @@ $("receipt-form").addEventListener("submit", async (event) => {
 });
 
 /* ---------------------------
+   ACTIVATION CODE INPUT
+---------------------------- */
+
+function setupActivationCodeInput() {
+  const input = $("activation-code");
+  if (!input) return;
+
+  input.addEventListener("input", () => {
+    input.value = input.value.replace(/\D/g, "").slice(0, 8);
+    clearError("activation-code-error");
+    clearError("activation-code-success");
+  });
+
+  input.addEventListener("paste", (event) => {
+    event.preventDefault();
+
+    const pasted = event.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, 8);
+
+    input.value = pasted;
+
+    clearError("activation-code-error");
+    clearError("activation-code-success");
+  });
+}
+
+/* ---------------------------
+   VERIFY ACTIVATION CODE
+---------------------------- */
+
+$("activation-code-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  if (isVerifyingCode) return;
+
+  clearError("activation-code-error");
+  clearError("activation-code-success");
+
+  if (!currentOrderId) {
+    showError(
+      "activation-code-error",
+      "Your order could not be found. Please refresh the page."
+    );
+    return;
+  }
+
+  const input = $("activation-code");
+  const button = $("verify-activation-code");
+  const code = input.value.trim();
+
+  if (!/^[0-9]{8}$/.test(code)) {
+    showError(
+      "activation-code-error",
+      "Please enter the complete 8-digit activation code."
+    );
+    input.focus();
+    return;
+  }
+
+  isVerifyingCode = true;
+
+  button.disabled = true;
+  button.textContent = "Verifying Code...";
+
+  try {
+    const result = await apiRequest(
+      `/api/orders/${encodeURIComponent(currentOrderId)}/verify-code`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ code })
+      }
+    );
+
+    if (
+      result.status === "activated" ||
+      result.success === true
+    ) {
+      clearError("activation-code-error");
+
+      showError(
+        "activation-code-success",
+        "Activation code verified successfully. Your service is activated!"
+      );
+
+      $("activation-code-success").classList.remove("error");
+
+      stopStatusPolling();
+
+      await handleOrderStatus(
+        "activated",
+        result
+      );
+
+    } else {
+      throw new Error(
+        result.message || "The activation code could not be verified."
+      );
+    }
+
+  } catch (error) {
+    showError("activation-code-error", error.message);
+
+    input.value = "";
+    input.focus();
+
+  } finally {
+    isVerifyingCode = false;
+
+    button.disabled = false;
+    button.textContent = "Verify Activation Code";
+  }
+});
+
+/* ---------------------------
    CHECK ORDER STATUS
 ---------------------------- */
 
@@ -505,22 +659,43 @@ async function refreshOrderStatus() {
       `/api/orders/${encodeURIComponent(currentOrderId)}`
     );
 
-    if (result.payment_snapshot || result.paymentSnapshot) {
+    const orderData = result.order || result;
+
+    if (
+      result.payment_snapshot ||
+      result.paymentSnapshot ||
+      orderData.payment_snapshot ||
+      orderData.paymentSnapshot
+    ) {
       currentPaymentSettings =
-        result.payment_snapshot || result.paymentSnapshot;
+        result.payment_snapshot ||
+        result.paymentSnapshot ||
+        orderData.payment_snapshot ||
+        orderData.paymentSnapshot;
     }
 
-    await handleOrderStatus(result.status, result);
+    await handleOrderStatus(
+      result.status || orderData.status,
+      {
+        ...orderData,
+        ...result
+      }
+    );
 
   } catch (error) {
     console.error("Could not refresh order status:", error);
   }
 }
 
+/* ---------------------------
+   HANDLE ORDER STATUS
+---------------------------- */
+
 async function handleOrderStatus(status, orderData = {}) {
   if (!status) return;
 
   switch (status) {
+
     case "payment_ready": {
       const settings =
         orderData.payment_snapshot ||
@@ -532,6 +707,7 @@ async function handleOrderStatus(status, orderData = {}) {
       } else {
         showView("processing-view");
       }
+
       break;
     }
 
@@ -546,33 +722,51 @@ async function handleOrderStatus(status, orderData = {}) {
     case "payment_approved":
     case "awaiting_activation":
       $("activation-view").querySelector(".eyebrow").textContent =
-        "PAYMENT APPROVED";
+        "ORDER APPROVED";
 
       $("activation-view").querySelector("h2").textContent =
         "Preparing Your Service";
 
       $("activation-view").querySelector(".status-message").textContent =
-        "Your payment has been approved. Your service is awaiting manual activation.";
+        "Your order has been approved. Our team is preparing your internal activation code.";
 
       showView("activation-view");
+      break;
+
+    case "awaiting_code":
+      clearError("activation-code-error");
+      clearError("activation-code-success");
+
+      if ($("activation-code")) {
+        $("activation-code").value = "";
+      }
+
+      showView("code-entry-view");
+
       break;
 
     case "activated":
       stopStatusPolling();
 
-      $("success-order-id").textContent = currentOrderId || "";
+      $("success-order-id").textContent =
+        currentOrderId || "";
 
       if (orderData.is_free_trial || orderData.trial) {
-        $("success-heading").textContent = "Free Trial Activated!";
+        $("success-heading").textContent =
+          "Free Trial Activated!";
+
         $("success-message").textContent =
           "Your free trial has been successfully activated. Thank you for choosing Starlink to Cell.";
       } else {
-        $("success-heading").textContent = "Payment & Activation Confirmed!";
+        $("success-heading").textContent =
+          "Payment & Activation Confirmed!";
+
         $("success-message").textContent =
           "Your order has been successfully activated. Thank you for choosing Starlink to Cell.";
       }
 
       showView("success-view");
+
       break;
 
     case "rejected":
@@ -589,6 +783,7 @@ async function handleOrderStatus(status, orderData = {}) {
         "Please contact customer support.";
 
       showView("rejected-view");
+
       break;
 
     default:
@@ -609,9 +804,11 @@ async function restoreExistingOrder() {
   }
 
   currentOrderId = savedOrderId;
+
   showView("processing-view");
 
   await refreshOrderStatus();
+
   startStatusPolling();
 }
 
@@ -661,6 +858,8 @@ $("return-plans").addEventListener("click", () => {
 
 async function startWebsite() {
   setupReferenceBoxes();
+  setupActivationCodeInput();
+
   await loadPlans();
   await restoreExistingOrder();
 }
