@@ -260,7 +260,7 @@ async function loadPlans() {
       throw new Error("Invalid plans response from server.");
     }
 
-    const plans = data.plans.filter(plan => plan.active === true);
+    const plans = data.plans;
 
     if (plans.length === 0) {
       elements.plansContainer.innerHTML = `
@@ -281,15 +281,6 @@ async function loadPlans() {
       error.message || "Unable to load data plans. Please try again."
     );
   }
-}
-
-//======================================================
-// FREE PLANS
-//======================================================
-function isFreePlan(plan) {
-  if (!plan) return false;
-
-  return Number(plan.price) === 0;
 }
 
 // =====================================================
