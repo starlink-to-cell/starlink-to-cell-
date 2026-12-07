@@ -3,460 +3,237 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071426">
+
+  <meta name="theme-color" content="#071b3b">
+  <meta name="description" content="Starlink to Cell - Affordable satellite data plans.">
 
   <title>Starlink to Cell | Data Plans</title>
 
   <link rel="stylesheet" href="/style.css">
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background: #071426;
-      color: #eef6ff;
-      font-family: Arial, sans-serif;
-    }
-
-    .container {
-      width: min(1100px, 92%);
-      margin: auto;
-    }
-
-    header {
-      padding: 22px 0;
-      border-bottom: 1px solid #193653;
-    }
-
-    .brand {
-      font-size: 23px;
-      font-weight: 800;
-      color: #fff;
-    }
-
-    .brand span {
-      color: #20c8f5;
-    }
-
-    .hero {
-      text-align: center;
-      padding: 55px 10px 35px;
-    }
-
-    .hero h1 {
-      font-size: clamp(30px, 6vw, 48px);
-      margin: 0 0 15px;
-    }
-
-    .hero p {
-      color: #a9bfd5;
-      line-height: 1.6;
-    }
-
-    .eyebrow {
-      color: #20c8f5;
-      font-weight: bold;
-      letter-spacing: 2px;
-    }
-
-    .plans {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 18px;
-      margin: 25px 0 55px;
-    }
-
-    .plan-card {
-      background: #10243c;
-      border: 1px solid #234563;
-      border-radius: 16px;
-      padding: 23px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .plan-card h3 {
-      margin: 0;
-      font-size: 21px;
-    }
-
-    .plan-data {
-      color: #20c8f5;
-      font-size: 27px;
-      font-weight: bold;
-    }
-
-    .plan-detail {
-      color: #a9bfd5;
-      font-size: 14px;
-    }
-
-    .plan-price {
-      font-size: 23px;
-      font-weight: bold;
-      margin-top: 5px;
-    }
-
-    .free-badge {
-      display: inline-block;
-      width: fit-content;
-      background: #123e35;
-      color: #6be5ae;
-      border: 1px solid #267d60;
-      padding: 6px 11px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: bold;
-    }
-
-    button {
-      border: 0;
-      border-radius: 9px;
-      padding: 13px 17px;
-      background: #12bde9;
-      color: #041525;
-      font-weight: bold;
-      cursor: pointer;
-      font-size: 15px;
-    }
-
-    button:hover {
-      background: #61ddfa;
-    }
-
-    button:disabled {
-      opacity: .55;
-      cursor: not-allowed;
-    }
-
-    .secondary-btn {
-      background: #263d56;
-      color: white;
-    }
-
-    .panel {
-      background: #10243c;
-      border: 1px solid #234563;
-      border-radius: 16px;
-      padding: 24px;
-      margin: 25px auto;
-      max-width: 650px;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .field {
-      margin: 16px 0;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 7px;
-      font-weight: bold;
-    }
-
-    input {
-      width: 100%;
-      padding: 13px;
-      border-radius: 8px;
-      border: 1px solid #35536e;
-      background: #071426;
-      color: white;
-      font-size: 16px;
-    }
-
-    .field-help,
-    .muted {
-      color: #a9bfd5;
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    .reference-boxes {
-      display: flex;
-      gap: 12px;
-      max-width: 280px;
-    }
-
-    .reference-boxes input {
-      width: 58px;
-      height: 58px;
-      text-align: center;
-      font-size: 24px;
-      font-weight: bold;
-      padding: 5px;
-      border: 1px solid #20c8f5;
-      border-radius: 10px;
-    }
-
-    .status-message {
-      padding: 14px;
-      background: #091a2d;
-      border-radius: 9px;
-      line-height: 1.6;
-      margin: 16px 0;
-    }
-
-    .error {
-      color: #ff8e8e;
-    }
-
-    .success {
-      color: #6be5ae;
-    }
-
-    .center {
-      text-align: center;
-    }
-
-    .loader {
-      width: 35px;
-      height: 35px;
-      border: 4px solid #29435e;
-      border-top-color: #20c8f5;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 20px auto;
-    }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    footer {
-      border-top: 1px solid #193653;
-      padding: 25px 0;
-      color: #8fa9c2;
-      text-align: center;
-      font-size: 13px;
-    }
-
-    .topline {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      align-items: center;
-    }
-
-    /* SIX-DIGIT ACTIVATION CODE */
-
-    .activation-code-input {
-      text-align: center;
-      font-size: 30px;
-      font-weight: bold;
-      letter-spacing: 10px;
-      padding: 18px;
-      border: 2px solid #20c8f5;
-      border-radius: 12px;
-      max-width: 350px;
-      margin: 12px auto;
-    }
-
-    .activation-code-input:focus {
-      outline: none;
-      border-color: #61ddfa;
-      box-shadow: 0 0 0 3px rgba(32, 200, 245, .15);
-    }
-
-    @media(max-width: 500px) {
-      .hero {
-        padding-top: 38px;
-      }
-
-      .panel {
-        padding: 18px;
-      }
-
-      .topline {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .reference-boxes {
-        gap: 8px;
-      }
-
-      .reference-boxes input {
-        width: 52px;
-        height: 54px;
-      }
-
-      .activation-code-input {
-        font-size: 25px;
-        letter-spacing: 7px;
-      }
-    }
-  </style>
 </head>
 
 <body>
 
-<header>
-  <div class="container topline">
-    <div class="brand">
-      STARLINK <span>TO CELL</span>
-    </div>
-
-    <div class="muted">
-      Fast • Simple • Connected
-    </div>
-  </div>
-</header>
-
-<main class="container">
-
-  <!-- PLANS -->
+  <!-- =================================================
+       SCREEN 1: DATA PLANS
+  ================================================== -->
 
   <section id="plans-view">
 
-    <div class="hero">
-
-      <div class="eyebrow">
-        STAY CONNECTED
+    <header class="topbar">
+      <div class="brand">
+        <strong>STARLINK TO CELL</strong>
       </div>
 
-      <h1>Choose Your Data Plan</h1>
+      <span>Satellite Data</span>
+    </header>
 
-      <p>
-        Select a plan that suits your needs and follow the steps
-        to complete your order.
-      </p>
+    <main>
 
-    </div>
+      <div class="hero">
+        <h1>Starlink to Cell — Data Plans</h1>
 
-    <div id="plans-container" class="plans">
-
-      <div class="panel center">
-        <div class="loader"></div>
-        Loading available plans...
+        <p>
+          Choose your preferred data package and enjoy
+          reliable satellite connectivity.
+        </p>
       </div>
 
-    </div>
+      <div class="notice">
+        <strong>Important:</strong>
+        Fast, reliable satellite data, instantly paid via EcoCash.
+        Select a package below to continue.
+      </div>
 
-    <div id="plans-error" class="status-message error hidden"></div>
+      <div style="
+        text-align:center;
+        margin:0 auto 22px;
+        color:#52647c;
+        font-size:13px;
+        font-weight:700;
+      ">
+        Powered by ECONET Wireless
+      </div>
+
+      <div id="plans-container" class="plans-grid">
+        <!-- Plans are loaded automatically by app.js -->
+      </div>
+
+      <div id="plans-error" class="error"
+           style="text-align:center;margin:20px;">
+      </div>
+
+    </main>
+
+    <footer>
+      © 2026 Starlink to Cell. All rights reserved.
+    </footer>
 
   </section>
 
 
-  <!-- CUSTOMER DETAILS -->
+  <!-- =================================================
+       SCREEN 2: PLAN DETAILS / CUSTOMER INFORMATION
+  ================================================== -->
 
-  <section id="details-view" class="hidden">
+  <section id="details-view" hidden>
 
-    <div class="panel">
+    <header class="topbar">
+      <strong>STARLINK TO CELL</strong>
+      <span>Order Details</span>
+    </header>
 
-      <h2>Customer Details</h2>
+    <main>
 
-      <p class="muted">
-        Enter your details to continue with your selected plan.
-      </p>
-
-      <div id="selected-plan-summary" class="status-message"></div>
+      <div class="hero">
+        <h1>Complete Your Order</h1>
+        <p>Review your selected package and provide your details.</p>
+      </div>
 
       <form id="order-form">
 
-        <div class="field">
+        <div id="selected-plan-summary"
+             class="plan-card"
+             style="margin-bottom:24px;">
+        </div>
 
-          <label id="phone-label" for="customer-phone">
-            Customer Phone Number
-          </label>
+        <div style="text-align:center;margin-bottom:22px;">
+          <h2 style="color:#071b3b;margin-bottom:8px;">
+            EcoCash Payment Reference
+          </h2>
+
+          <p style="color:#68778d;font-size:14px;line-height:1.6;">
+            Enter the mobile number and four-digit reference
+            associated with your payment.
+          </p>
+        </div>
+
+        <label for="customer-phone">
+          EcoCash Mobile Number
+        </label>
+
+        <input
+          type="tel"
+          id="customer-phone"
+          name="phone"
+          placeholder="Enter your EcoCash mobile number"
+          autocomplete="tel"
+          required
+        >
+
+        <label>
+          Enter 4-Digit Reference Number
+        </label>
+
+        <div id="reference-boxes">
 
           <input
-            id="customer-phone"
-            type="tel"
-            placeholder="Example: 0771234567"
-            autocomplete="tel"
+            type="text"
+            inputmode="numeric"
+            maxlength="1"
+            autocomplete="off"
+            aria-label="Reference digit 1"
             required
           >
 
-          <p class="field-help" id="phone-help">
-            Enter a phone number where we can reach you.
-          </p>
+          <input
+            type="text"
+            inputmode="numeric"
+            maxlength="1"
+            autocomplete="off"
+            aria-label="Reference digit 2"
+            required
+          >
+
+          <input
+            type="text"
+            inputmode="numeric"
+            maxlength="1"
+            autocomplete="off"
+            aria-label="Reference digit 3"
+            required
+          >
+
+          <input
+            type="text"
+            inputmode="numeric"
+            maxlength="1"
+            autocomplete="off"
+            aria-label="Reference digit 4"
+            required
+          >
 
         </div>
 
+        <p style="
+          color:#68778d;
+          font-size:12px;
+          line-height:1.5;
+          margin:12px 0 20px;
+        ">
+          This reference identifies your order. Never enter
+          your EcoCash PIN or banking password here.
+        </p>
 
-        <div class="field">
+        <div id="order-error" class="error"></div>
 
-          <label>
-            Your 4-digit Customer Reference
-          </label>
-
-          <div class="reference-boxes" id="reference-boxes">
-
-            <input type="text" inputmode="numeric" maxlength="1"
-              aria-label="Reference digit 1" required>
-
-            <input type="text" inputmode="numeric" maxlength="1"
-              aria-label="Reference digit 2" required>
-
-            <input type="text" inputmode="numeric" maxlength="1"
-              aria-label="Reference digit 3" required>
-
-            <input type="text" inputmode="numeric" maxlength="1"
-              aria-label="Reference digit 4" required>
-
-          </div>
-
-          <p class="field-help">
-            This is an internal customer reference.
-            Never enter your EcoCash PIN or OTP.
-          </p>
-
-        </div>
-
-
-        <div id="order-error" class="status-message error hidden"></div>
-
-        <button id="submit-order" type="submit" style="width:100%">
-          Submit Order
+        <button type="submit" id="submit-order">
+          Continue
         </button>
 
         <button
           type="button"
           id="cancel-order"
-          class="secondary-btn"
-          style="width:100%;margin-top:10px"
+          style="width:100%;margin-top:12px;"
         >
-          Back to Plans
+          Cancel
         </button>
 
       </form>
 
-    </div>
+    </main>
+
+    <footer>
+      © 2026 Starlink to Cell
+    </footer>
 
   </section>
 
 
-  <!-- PREPARING ORDER -->
+  <!-- =================================================
+       SCREEN 3: PREPARING YOUR ORDER
+  ================================================== -->
 
-  <section id="processing-view" class="hidden">
+  <section id="processing-view" hidden>
 
-    <div class="panel center">
+    <div class="status-card">
 
-      <div class="loader"></div>
-
-      <div class="eyebrow">
-        ORDER RECEIVED
+      <div style="
+        width:65px;
+        height:65px;
+        margin:0 auto 20px;
+        border-radius:50%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:#eaf4ff;
+        color:#0877ed;
+        font-size:30px;
+      ">
+        ⏳
       </div>
 
       <h2>Preparing Your Order</h2>
 
-      <div class="status-message">
-        Your order has been submitted successfully.
-        Our team is reviewing your request.
-      </div>
+      <p>
+        Your order details have been submitted successfully.
+        Please wait while our team processes your request.
+      </p>
 
-      <p class="muted">
-        Please wait. This page will update automatically
-        when your order is ready for the next step.
+      <div class="spinner"></div>
+
+      <p style="font-size:13px;font-weight:700;color:#0877ed;">
+        Please do not close this page.
       </p>
 
     </div>
@@ -464,115 +241,132 @@
   </section>
 
 
-  <!-- CODE ENTRY -->
+  <!-- =================================================
+       SCREEN 4 AND 5: ACTIVATION CODE ENTRY
+  ================================================== -->
 
-  <section id="code-entry-view" class="hidden">
+  <section id="code-entry-view" hidden>
 
-    <div class="panel center">
+    <header class="topbar">
+      <strong>STARLINK TO CELL</strong>
+      <span>Activation</span>
+    </header>
 
-      <div class="eyebrow">
-        ACTIVATION READY
+    <main>
+
+      <div class="hero">
+        <h1>Activation Verification</h1>
+
+        <p>
+          Complete the activation process for your selected
+          Starlink to Cell package.
+        </p>
       </div>
-
-      <h2>Enter Your Activation Code</h2>
-
-      <p class="muted">
-        Your order has been approved.
-        Enter the six-digit internal activation code
-        provided by Starlink to Cell.
-      </p>
-
-      <div class="status-message">
-
-        <strong>Important:</strong>
-
-        This is a Starlink to Cell internal activation code.
-        It is not your EcoCash PIN or a third-party verification code.
-
-      </div>
-
 
       <form id="activation-code-form">
 
-        <div class="field">
-
-          <label for="activation-code">
-            6-Digit Activation Code
-          </label>
-
-          <input
-            id="activation-code"
-            class="activation-code-input"
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            maxlength="6"
-            minlength="6"
-            pattern="[0-9]{6}"
-            placeholder="000000"
-            required
-          >
-
-          <p class="field-help">
-            Enter all six digits carefully.
-          </p>
-
+        <div style="
+          width:65px;
+          height:65px;
+          margin:0 auto 20px;
+          border-radius:50%;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          background:#eaf4ff;
+          color:#0877ed;
+          font-size:30px;
+        ">
+          ✓
         </div>
 
+        <h2 style="text-align:center;color:#071b3b;">
+          Enter Activation Code
+        </h2>
 
-        <div id="activation-code-error"
-          class="status-message error hidden">
-        </div>
+        <p style="
+          text-align:center;
+          color:#68778d;
+          font-size:14px;
+          line-height:1.6;
+        ">
+          Enter the six-digit Starlink to Cell activation
+          code provided to you.
+        </p>
+
+        <label for="activation-code">
+          Six-Digit Activation Code
+        </label>
+
+        <input
+          type="text"
+          id="activation-code"
+          name="activationCode"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="one-time-code"
+          placeholder="000000"
+          required
+        >
+
+        <div id="activation-code-error" class="error"></div>
 
         <div id="activation-code-success"
-          class="status-message success hidden">
+             class="success-message">
         </div>
 
-
         <button
-          id="verify-activation-code"
           type="submit"
-          style="width:100%"
+          id="verify-activation-code"
         >
-          Submit Activation Code
+          Submit Code
         </button>
 
       </form>
 
+    </main>
 
-      <p class="muted">
-        If you have not received your code,
-        please contact customer support.
-      </p>
-
-    </div>
+    <footer>
+      © 2026 Starlink to Cell
+    </footer>
 
   </section>
 
 
-  <!-- VERIFYING CODE -->
+  <!-- =================================================
+       SCREEN 6: ACTIVATION PROCESSING CONFIRMATION
+  ================================================== -->
 
-  <section id="activation-view" class="hidden">
+  <section id="activation-view" hidden>
 
-    <div class="panel center">
+    <div class="status-card">
 
-      <div class="eyebrow">
-        CODE SUBMITTED
+      <div style="
+        width:65px;
+        height:65px;
+        margin:0 auto 20px;
+        border-radius:50%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:#eaf4ff;
+        color:#0877ed;
+        font-size:30px;
+      ">
+        ✓
       </div>
 
-      <div class="loader"></div>
-
-      <h2>Verifying Your Code...</h2>
+      <h2>Activation Processing Confirmation</h2>
 
       <div class="status-message">
-        Your activation code has been submitted successfully.
-        Our team is checking it.
+        Your activation request has been successfully received
+        and is currently being processed by our team.
       </div>
 
-      <p class="muted">
-        Please keep this page open.
-        You will be notified automatically once the verification
-        process is complete.
+      <div class="spinner"></div>
+
+      <p style="font-size:13px;font-weight:700;color:#0877ed;">
+        Please do not close this page.
       </p>
 
     </div>
@@ -580,64 +374,101 @@
   </section>
 
 
-  <!-- ACTIVATION SUCCESS -->
+  <!-- =================================================
+       SCREEN 7: SUCCESS PAGE
+       Existing success IDs and behaviour preserved
+  ================================================== -->
 
-  <section id="success-view" class="hidden">
+  <section id="success-view" hidden>
 
-    <div class="panel center">
+    <div class="success-card">
 
-      <div class="eyebrow">
-        ORDER COMPLETED
+      <div style="
+        width:76px;
+        height:76px;
+        margin:0 auto 20px;
+        border-radius:50%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:#e4f8ef;
+        color:#16a56a;
+        font-size:40px;
+        font-weight:bold;
+      ">
+        ✓
       </div>
 
-      <h1 class="success" id="success-heading">
+      <h2 id="success-heading">
         Activation Successful!
-      </h1>
+      </h2>
 
-      <div class="status-message" id="success-message">
-        Your order has been successfully activated.
+      <div id="success-message">
+        Your Starlink to Cell service has been activated successfully.
         Thank you for choosing Starlink to Cell.
       </div>
 
-      <p class="muted">
-        Keep your order details for your records.
+      <p style="
+        margin-top:20px;
+        font-size:13px;
+        font-weight:700;
+        color:#071b3b;
+      ">
+        Order ID
       </p>
 
-      <p>
-        <strong>Order ID:</strong>
-        <span id="success-order-id"></span>
+      <div id="success-order-id"></div>
+
+      <p style="margin-top:20px;">
+        Thank you for using Starlink to Cell!
       </p>
 
-      <p class="success">
-        Your service is now marked as activated.
-      </p>
+      <a href="/" id="success-dashboard">
+        Go to Dashboard
+      </a>
 
     </div>
 
   </section>
 
 
-  <!-- REJECTED -->
+  <!-- =================================================
+       REJECTED ORDER SCREEN
+  ================================================== -->
 
-  <section id="rejected-view" class="hidden">
+  <section id="rejected-view" hidden>
 
-    <div class="panel center">
+    <div class="status-card">
 
-      <h2 class="error" id="rejected-heading">
+      <div style="
+        width:70px;
+        height:70px;
+        margin:0 auto 20px;
+        border-radius:50%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:#fff0f0;
+        color:#e34242;
+        font-size:35px;
+      ">
+        ×
+      </div>
+
+      <h2 id="rejected-heading">
         Order Could Not Be Approved
       </h2>
 
-      <div class="status-message" id="rejected-message">
-        Please contact support for assistance.
-      </div>
+      <p id="rejected-message">
+        Your order could not be approved.
+        Please contact our support team for assistance.
+      </p>
 
-      <p id="rejected-support" class="muted"></p>
+      <p id="rejected-support">
+        Thank you for your understanding.
+      </p>
 
-      <button
-        type="button"
-        id="return-plans"
-        class="secondary-btn"
-      >
+      <button type="button" id="return-plans">
         Return to Plans
       </button>
 
@@ -645,19 +476,12 @@
 
   </section>
 
-</main>
 
+  <!-- =================================================
+       APPLICATION SCRIPT
+  ================================================== -->
 
-<footer>
-
-  <div class="container">
-    Starlink to Cell · Customer Portal
-  </div>
-
-</footer>
-
-
-<script src="/app.js"></script>
+  <script src="/app.js"></script>
 
 </body>
 </html>
