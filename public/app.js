@@ -283,6 +283,14 @@ async function loadPlans() {
   }
 }
 
+//======================================================
+// FREE PLANS
+//======================================================
+function isFreePlan(plan) {
+  if (!plan) return false;
+
+  return Number(plan.price) === 0;
+}
 
 // =====================================================
 // RENDER FREE AND PAID PLANS
