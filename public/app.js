@@ -232,8 +232,10 @@ async function apiRequest(endpoint, options = {}) {
 // =====================================================
 
 async function loadPlans() {
-
-  if (!elements.plansContainer) return;
+  if (!elements.plansContainer) {
+    console.error("Plans container not found in HTML.");
+    return;
+  }
 
   elements.plansContainer.innerHTML = `
     <div class="plans-loading">
@@ -244,40 +246,39 @@ async function loadPlans() {
   hideError(elements.plansError);
 
   try {
-
     const data = await apiRequest("/api/plans");
 
-    let plans = [];
+    console.log("Plans API response:", data);
 
-    if (Array.isArray(data)) {
-      plans = data;
-    } else if (Array.isArray(data.plans)) {
-      plans = data.plans;
-    } else if (Array.isArray(data.data)) {
-      plans = data.data;
+    if (!data || data.success !== true) {
+      throw new Error(
+        data?.message || "The server could not load available plans."
+      );
     }
 
-    if (!plans.length) {
+    if (!Array.isArray(data.plans)) {
+      throw new Error("Invalid plans response from server.");
+    }
 
+    const plans = data.plans.filter(plan => plan.active === true);
+
+    if (plans.length === 0) {
       elements.plansContainer.innerHTML = `
         <p>No data plans are currently available.</p>
       `;
-
       return;
     }
 
     renderPlans(plans);
 
   } catch (error) {
-
     console.error("Plan loading error:", error);
 
     elements.plansContainer.innerHTML = "";
 
     showError(
       elements.plansError,
-      error.message ||
-      "Unable to load data plans. Please try again."
+      error.message || "Unable to load data plans. Please try again."
     );
   }
 }
