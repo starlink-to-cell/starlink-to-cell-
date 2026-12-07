@@ -1,4 +1,3 @@
-```json
 {
   "name": "starlink-to-cell",
   "version": "1.0.0",
@@ -18,4 +17,3 @@
     "node-telegram-bot-api": "^0.66.0"
   }
 }
-```
