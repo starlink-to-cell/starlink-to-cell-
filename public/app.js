@@ -289,28 +289,27 @@ async function loadPlans() {
 // =====================================================
 
 function renderPlans(plans) {
-
-  const freePlans = plans.filter(isFreePlan);
-
-  const paidPlans = plans.filter(
-    plan => !isFreePlan(plan)
-  );
+  if (!elements.plansContainer) return;
 
   elements.plansContainer.innerHTML = "";
 
-  // FREE PLANS
+  // Separate free and paid plans using the actual price
+  const freePlans = plans.filter(plan => {
+    return Number(plan.price) === 0;
+  });
 
-  if (freePlans.length) {
+  const paidPlans = plans.filter(plan => {
+    return Number(plan.price) > 0;
+  });
 
+  // FREE PLANS SECTION
+  if (freePlans.length > 0) {
     const freeSection = document.createElement("section");
 
-    freeSection.className =
-      "plan-category free-plans-section";
+    freeSection.className = "plan-category free-plans-section";
 
     freeSection.innerHTML = `
-      <h2 class="plans-section-title">
-        Free Plans
-      </h2>
+      <h2 class="plans-section-title">Free Plans</h2>
 
       <p class="plans-section-description">
         Try Starlink to Cell with our free offers.
@@ -328,20 +327,14 @@ function renderPlans(plans) {
     elements.plansContainer.appendChild(freeSection);
   }
 
-
-  // PAID PLANS
-
-  if (paidPlans.length) {
-
+  // PAID PLANS SECTION
+  if (paidPlans.length > 0) {
     const paidSection = document.createElement("section");
 
-    paidSection.className =
-      "plan-category paid-plans-section";
+    paidSection.className = "plan-category paid-plans-section";
 
     paidSection.innerHTML = `
-      <h2 class="plans-section-title">
-        Paid Plans
-      </h2>
+      <h2 class="plans-section-title">Paid Plans</h2>
 
       <p class="plans-section-description">
         Choose a data package that suits your needs.
@@ -357,6 +350,15 @@ function renderPlans(plans) {
     });
 
     elements.plansContainer.appendChild(paidSection);
+  }
+
+  // FALLBACK
+  if (freePlans.length === 0 && paidPlans.length === 0) {
+    elements.plansContainer.innerHTML = `
+      <p class="plans-empty">
+        No data plans are currently available.
+      </p>
+    `;
   }
 }
 
