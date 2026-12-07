@@ -5,9 +5,7 @@
 // =====================================================
 
 const API_BASE = "";
-
 const STORAGE_KEY = "stc_current_order";
-
 const POLL_INTERVAL = 5000;
 
 let selectedPlan = null;
@@ -108,6 +106,17 @@ function hideError(element) {
 
   element.textContent = "";
   element.classList.add("hidden");
+}
+
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
 }
 
 
@@ -280,8 +289,9 @@ async function loadPlans() {
     }
 
     activePlans.forEach(plan => {
-      const card = createPlanCard(plan);
-      elements.plansContainer.appendChild(card);
+      elements.plansContainer.appendChild(
+        createPlanCard(plan)
+      );
     });
 
   } catch (error) {
@@ -366,7 +376,6 @@ function createPlanCard(plan) {
     const badge = document.createElement("span");
     badge.className = "free-badge";
     badge.textContent = "FREE PLAN";
-
     card.appendChild(badge);
   }
 
@@ -501,7 +510,6 @@ async function submitOrder(event) {
       elements.orderError,
       "Please select a data plan first."
     );
-
     return;
   }
 
@@ -512,20 +520,12 @@ async function submitOrder(event) {
   const reference = getCustomerReference();
 
   if (!phone) {
-    showError(
-      elements.orderError,
-      "Please enter your phone number."
-    );
-
+    showError(elements.orderError, "Please enter your phone number.");
     return;
   }
 
   if (!/^[0-9+\-\s()]{7,20}$/.test(phone)) {
-    showError(
-      elements.orderError,
-      "Please enter a valid phone number."
-    );
-
+    showError(elements.orderError, "Please enter a valid phone number.");
     return;
   }
 
@@ -534,7 +534,6 @@ async function submitOrder(event) {
       elements.orderError,
       "Please enter your complete 4-digit customer reference."
     );
-
     return;
   }
 
@@ -545,7 +544,6 @@ async function submitOrder(event) {
       elements.orderError,
       "The selected plan is invalid. Please select another plan."
     );
-
     return;
   }
 
@@ -557,7 +555,6 @@ async function submitOrder(event) {
   try {
     const data = await apiRequest("/api/orders", {
       method: "POST",
-
       body: JSON.stringify({
         phone,
         reference,
@@ -656,7 +653,6 @@ async function submitActivationCode(event) {
       elements.activationCodeError,
       "Your order could not be found. Please contact support."
     );
-
     return;
   }
 
@@ -669,7 +665,6 @@ async function submitActivationCode(event) {
       elements.activationCodeError,
       "Please enter a valid six-digit activation code."
     );
-
     return;
   }
 
@@ -683,15 +678,12 @@ async function submitActivationCode(event) {
       `/api/orders/${encodeURIComponent(currentOrderId)}/submit-code`,
       {
         method: "POST",
-
         body: JSON.stringify({
           code: code,
           activationCode: code
         })
       }
     );
-
-    // Admin must manually confirm the code in Telegram.
 
     if (elements.activationCode) {
       elements.activationCode.value = "";
@@ -752,6 +744,54 @@ function getOrderStatus(data) {
 
 
 // =====================================================
+// ACTIVATION PROCESSING MESSAGE
+// =====================================================
+
+function displayActivationProcessingMessage() {
+  const heading = elements.activationView?.querySelector("h2");
+  const message = elements.activationView?.querySelector(".status-message");
+
+  if (heading) {
+    heading.textContent = "Activation Processing Confirmation";
+  }
+
+  if (message) {
+    message.innerHTML = `
+      <p>
+        Your activation request has been successfully received
+        and is currently being processed by our team.
+      </p>
+
+      <p>
+        Thank you for choosing <strong>Starlink to Cell</strong>.
+        We appreciate your patience as we review and verify
+        your activation request.
+      </p>
+
+      <p>
+        You will receive a confirmation notification once
+        your activation has been successfully completed.
+      </p>
+
+      <p>
+        <strong>Order ID:</strong>
+        ${escapeHtml(currentOrderId || "")}
+      </p>
+
+      <p>
+        Please keep your Order ID for future reference.
+      </p>
+
+      <p>
+        Thank you for your trust and for choosing
+        <strong>Starlink to Cell</strong>!
+      </p>
+    `;
+  }
+}
+
+
+// =====================================================
 // UPDATE ORDER DISPLAY
 // =====================================================
 
@@ -762,9 +802,7 @@ function updateOrderDisplay(data) {
 
   switch (status) {
 
-    // -----------------------------------------------
     // ORDER RECEIVED
-    // -----------------------------------------------
 
     case "preparing_order":
     case "pending":
@@ -775,22 +813,19 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // -----------------------------------------------
     // ADMIN HAS ALLOWED CODE ENTRY
-    // -----------------------------------------------
 
     case "awaiting_code": {
 
-      const enteringCodeAlready =
+      const alreadyOnCodeScreen =
         activeView === elements.codeEntryView;
 
       showView(elements.codeEntryView);
 
-      // Only reset messages and button state when
-      // entering this screen for the first time.
-      // NEVER clear the code during automatic polling.
+      // IMPORTANT:
+      // Do not clear the activation input during polling.
 
-      if (!enteringCodeAlready) {
+      if (!alreadyOnCodeScreen) {
         hideError(elements.activationCodeError);
         hideError(elements.activationCodeSuccess);
 
@@ -805,20 +840,18 @@ function updateOrderDisplay(data) {
     }
 
 
-    // -----------------------------------------------
     // CUSTOMER HAS SUBMITTED CODE
-    // -----------------------------------------------
 
     case "code_submitted":
 
       showView(elements.activationView);
 
+      displayActivationProcessingMessage();
+
       break;
 
 
-    // -----------------------------------------------
-    // ORDER ACTIVATED BY ADMIN
-    // -----------------------------------------------
+    // ADMIN HAS CONFIRMED ACTIVATION
 
     case "activated":
 
@@ -844,9 +877,7 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // -----------------------------------------------
     // ORDER REJECTED
-    // -----------------------------------------------
 
     case "rejected":
 
@@ -872,16 +903,9 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // -----------------------------------------------
-    // UNKNOWN STATUS
-    // -----------------------------------------------
-
     default:
 
-      console.warn(
-        "Unrecognized order status:",
-        status
-      );
+      console.warn("Unrecognized order status:", status);
 
       break;
   }
@@ -906,8 +930,6 @@ async function pollOrderStatus() {
 
   } catch (error) {
     console.error("Order status check error:", error);
-
-    // Continue polling after temporary network errors.
 
   } finally {
     pollingInProgress = false;
