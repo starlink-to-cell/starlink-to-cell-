@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -95,16 +95,52 @@
       font-size: 21px;
     }
 
+    /* Main container stacks free and paid sections */
+
     #plans-container {
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+      width: 100%;
+    }
+
+    /* Each category */
+
+    .plan-category {
+      width: 100%;
+    }
+
+    .plans-section-description {
+      margin: 0 0 18px;
+      color: #68778d;
+      line-height: 1.5;
+    }
+
+    /* Individual plan grids */
+
+    .plans-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 17px;
+      width: 100%;
     }
 
     .plans-error {
       color: #d33;
       text-align: center;
       margin: 20px 0;
+    }
+
+    .plans-loading {
+      text-align: center;
+      padding: 25px;
+      color: #52647b;
+    }
+
+    .plans-empty {
+      text-align: center;
+      padding: 25px;
+      color: #52647b;
     }
 
     .powered-by {
@@ -259,6 +295,11 @@
       background: #205fd5;
     }
 
+    #submit-order:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
     #cancel-order {
       width: 100%;
       min-height: 48px;
@@ -407,6 +448,11 @@
       font-weight: 700;
     }
 
+    #verify-activation-code:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
     #activation-code-error {
       color: #e34242;
       font-size: 13px;
@@ -501,7 +547,8 @@
     ========================================= */
 
     @media (max-width: 600px) {
-      #plans-container {
+
+      .plans-grid {
         grid-template-columns: 1fr;
       }
 
@@ -533,6 +580,7 @@
     }
 
     @media (max-width: 360px) {
+
       #reference-boxes {
         gap: 7px;
       }
@@ -542,6 +590,7 @@
         height: 56px;
       }
     }
+
   </style>
 </head>
 
@@ -586,6 +635,7 @@
     </footer>
 
   </section>
+
 
   <!-- =========================================
        PAGE 2: ECOCASH PAYMENT DETAILS
@@ -701,6 +751,7 @@
 
   </section>
 
+
   <!-- =========================================
        PAGE 3: PREPARING YOUR ORDER
   ========================================== -->
@@ -729,6 +780,7 @@
     </div>
 
   </section>
+
 
   <!-- =========================================
        PAGE 4: ACTIVATION CODE ENTRY
@@ -772,6 +824,7 @@
 
   </section>
 
+
   <!-- =========================================
        PAGE 5: ACTIVATION PROCESSING CONFIRMATION
   ========================================== -->
@@ -800,6 +853,7 @@
     </div>
 
   </section>
+
 
   <!-- =========================================
        PAGE 6: SUCCESS PAGE
@@ -837,6 +891,7 @@
 
   </section>
 
+
   <!-- =========================================
        PAGE 7: REJECTED ORDER
   ========================================== -->
@@ -871,6 +926,7 @@
 
   </section>
 
+
   <!-- =========================================
        APPLICATION SCRIPT
   ========================================== -->
@@ -879,3 +935,4 @@
 
 </body>
 </html>
+```
