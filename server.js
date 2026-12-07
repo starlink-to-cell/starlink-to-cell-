@@ -13,6 +13,7 @@ const crypto = require("crypto");
 // =====================================================
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 10000;
 
 if (!process.env.DATABASE_URL) {
