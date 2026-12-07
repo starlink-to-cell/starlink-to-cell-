@@ -1,3 +1,4 @@
+```css
 /* =====================================================
    STARLINK TO CELL
    CUSTOMER WEBSITE DESIGN
@@ -45,7 +46,8 @@ button {
   cursor: pointer;
 }
 
-[hidden] {
+[hidden],
+.hidden {
   display: none !important;
 }
 
@@ -150,17 +152,58 @@ button {
 }
 
 /* =====================================================
-   DATA PLANS
+   DATA PLANS CONTAINER
+   IMPORTANT: Parent uses BLOCK, not GRID.
    ===================================================== */
 
-.plans-grid,
 #plans-container {
+  display: block;
   width: min(100% - 32px, 900px);
-  margin: 0 auto;
+  margin: 0 auto 35px;
+}
+
+/* Free and paid sections */
+
+.plan-category {
+  display: block;
+  width: 100%;
+  margin-bottom: 35px;
+}
+
+.plans-section-title {
+  margin: 25px 0 8px;
+  color: var(--navy);
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.plans-section-description {
+  margin: 0 0 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* Individual plans grid */
+
+.plans-grid {
   display: grid;
+  width: 100%;
+  margin: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 17px;
 }
+
+/* Loading state */
+
+.plans-loading {
+  padding: 25px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* =====================================================
+   PLAN CARDS
+   ===================================================== */
 
 .plan-card {
   position: relative;
@@ -556,6 +599,7 @@ footer a {
    ===================================================== */
 
 @media (max-width: 650px) {
+
   .topbar {
     padding: 13px 15px;
   }
@@ -564,9 +608,11 @@ footer a {
     padding: 28px 16px 20px;
   }
 
-  .plans-grid,
   #plans-container {
     width: calc(100% - 28px);
+  }
+
+  .plans-grid {
     grid-template-columns: 1fr;
     gap: 13px;
   }
@@ -604,6 +650,7 @@ footer a {
 }
 
 @media (max-width: 360px) {
+
   #reference-boxes input {
     width: 43px;
     height: 49px;
@@ -613,3 +660,4 @@ footer a {
     letter-spacing: 6px;
   }
 }
+```
