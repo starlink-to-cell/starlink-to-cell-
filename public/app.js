@@ -368,7 +368,6 @@ function renderPlans(plans) {
 // =====================================================
 
 function createPlanCard(plan, free = false) {
-
   const card = document.createElement("article");
 
   card.className = free
@@ -393,7 +392,12 @@ function createPlanCard(plan, free = false) {
 
     <div class="plan-card-price">${price}</div>
 
-    <button type="button" class="select-plan-button">
+    <button
+      type="button"
+      class="select-plan-button"
+      data-plan-id="${escapeHTML(String(plan.id))}"
+      data-plan-type="${free ? "free" : "paid"}"
+    >
       ${free ? "Claim Free Plan" : "View Details →"}
     </button>
   `;
