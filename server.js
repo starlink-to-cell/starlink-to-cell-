@@ -991,11 +991,21 @@ app.post("/api/orders", async function(req, res) {
         });
 
         return res.status(201).json({
-            success: true,
-            orderId: savedOrder.id,
-            status: savedOrder.status,
-            message: "Your order has been submitted successfully."
-        });
+    success: true,
+
+    id: savedOrder.id,
+    orderId: savedOrder.id,
+
+    order: {
+        id: savedOrder.id,
+        orderId: savedOrder.id,
+        status: savedOrder.status
+    },
+
+    status: savedOrder.status,
+
+    message: "Your order has been submitted successfully."
+});
 
     } catch (error) {
 
