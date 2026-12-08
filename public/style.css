@@ -1,21 +1,20 @@
+```css
 /* =====================================================
-   STARLINK TO CELL
-   CUSTOMER WEBSITE DESIGN
-   Reference: User's supplied 7-screen design
+   STARLINK TO CELL - COMPLETE STYLESHEET
    ===================================================== */
 
 :root {
   --navy: #071b3b;
-  --navy-light: #102e59;
+  --navy-light: #102f5b;
   --blue: #0877ed;
   --blue-dark: #075fc2;
-  --blue-light: #eaf4ff;
   --white: #ffffff;
   --text: #17243a;
   --muted: #68778d;
   --border: #dce5f0;
   --green: #16a56a;
   --red: #e34242;
+  --background: #f2f6fc;
   --shadow: 0 12px 35px rgba(7, 27, 59, 0.12);
 }
 
@@ -32,7 +31,7 @@ body {
   min-height: 100vh;
   font-family: Arial, Helvetica, sans-serif;
   color: var(--text);
-  background: #f2f6fc;
+  background: var(--background);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -45,9 +44,34 @@ button {
   cursor: pointer;
 }
 
-[hidden],
-.hidden {
+[hidden] {
   display: none !important;
+}
+
+/* =====================================================
+   HEADER
+   ===================================================== */
+
+.topbar {
+  min-height: 68px;
+  padding: 14px 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--navy);
+  color: var(--white);
+}
+
+.brand h2 {
+  margin: 0;
+  color: var(--white);
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.header-label {
+  color: #d8e8ff;
+  font-size: 13px;
 }
 
 /* =====================================================
@@ -66,7 +90,7 @@ button {
 }
 
 #plans-view {
-  background: #f2f6fc;
+  background: var(--background);
 }
 
 #details-view,
@@ -76,113 +100,81 @@ button {
     linear-gradient(145deg, #eaf4ff, #f7faff);
 }
 
-#processing-view,
-#activation-view,
-#success-view,
-#rejected-view {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 28px 16px;
-}
-
 /* =====================================================
-   HEADER / BRANDING
+   HERO
    ===================================================== */
 
-.topbar {
-  min-height: 64px;
-  padding: 14px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  background: var(--navy);
-  color: white;
-}
-
-.topbar h1,
-.topbar h2,
-.topbar .brand {
-  margin: 0;
-  color: white;
-}
-
-.topbar a {
-  color: white;
-  text-decoration: none;
-}
-
 .hero {
-  max-width: 900px;
+  width: min(100% - 32px, 900px);
   margin: 0 auto;
-  padding: 38px 20px 24px;
+  padding: 42px 10px 25px;
   text-align: center;
 }
 
 .hero h1 {
   margin: 0 0 12px;
   color: var(--navy);
-  font-size: clamp(25px, 5vw, 36px);
+  font-size: clamp(26px, 5vw, 36px);
   font-weight: 800;
 }
 
 .hero p {
+  margin: 0;
   color: var(--muted);
-  line-height: 1.6;
+  line-height: 1.7;
+  font-size: 15px;
 }
 
 /* =====================================================
-   INFORMATION NOTICE
+   NOTICE
    ===================================================== */
 
-.notice,
-.info-notice,
-.alert-info {
-  max-width: 900px;
-  margin: 0 auto 25px;
-  padding: 15px 18px;
+.notice {
+  width: min(100% - 32px, 900px);
+  margin: 0 auto 28px;
+  padding: 16px 19px;
   border: 1px solid #c7e1ff;
-  border-radius: 10px;
+  border-radius: 11px;
   background: #e8f4ff;
   color: #164b83;
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 /* =====================================================
-   DATA PLANS CONTAINER
-   IMPORTANT: Parent uses BLOCK, not GRID.
+   PLANS CONTAINER
+   IMPORTANT: Parent must remain BLOCK.
    ===================================================== */
 
 #plans-container {
   display: block;
   width: min(100% - 32px, 900px);
-  margin: 0 auto 35px;
+  margin: 0 auto 40px;
 }
 
-/* Free and paid sections */
+/* Separate free and paid sections */
 
 .plan-category {
   display: block;
   width: 100%;
-  margin-bottom: 35px;
+  margin: 0 0 38px;
 }
 
 .plans-section-title {
-  margin: 25px 0 8px;
+  margin: 0 0 8px;
   color: var(--navy);
-  font-size: 23px;
+  font-size: 25px;
   font-weight: 800;
 }
 
 .plans-section-description {
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   color: var(--muted);
+  font-size: 14px;
   line-height: 1.6;
 }
 
-/* Individual plans grid */
+/* Individual plan grids */
 
 .plans-grid {
   display: grid;
@@ -192,12 +184,16 @@ button {
   gap: 17px;
 }
 
-/* Loading state */
+/* Loading and empty messages */
 
-.plans-loading {
-  padding: 25px;
-  text-align: center;
+.plans-loading,
+.plans-empty {
+  padding: 28px 15px;
   color: var(--muted);
+  text-align: center;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 /* =====================================================
@@ -207,11 +203,11 @@ button {
 .plan-card {
   position: relative;
   overflow: hidden;
-  padding: 23px;
-  border: 1px solid rgba(255,255,255,.12);
+  padding: 25px;
+  border: 1px solid #173e70;
   border-radius: 15px;
   background: linear-gradient(145deg, #102f5b, #071b3b);
-  color: white;
+  color: var(--white);
   box-shadow: 0 8px 22px rgba(7, 27, 59, .13);
   transition: transform .2s ease, box-shadow .2s ease;
 }
@@ -221,106 +217,122 @@ button {
   box-shadow: 0 14px 28px rgba(7, 27, 59, .2);
 }
 
-.plan-card h2,
-.plan-card h3,
-.plan-card p,
-.plan-card span {
-  color: white;
-}
-
-.plan-card h2,
 .plan-card h3 {
-  margin: 10px 0;
-  font-size: 21px;
+  margin: 17px 0 12px;
+  color: var(--white);
+  font-size: 22px;
 }
 
 .plan-card p {
-  line-height: 1.5;
+  margin: 8px 0;
   color: #d8e8ff;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
-.plan-card .price {
-  margin: 15px 0;
-  font-size: 25px;
+.plan-card-badge {
+  display: inline-block;
+  padding: 7px 11px;
+  border-radius: 30px;
+  background: rgba(255,255,255,.15);
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .5px;
+}
+
+.plan-card-price {
+  margin: 19px 0;
+  color: var(--white);
+  font-size: 26px;
   font-weight: 800;
 }
 
-.plan-card button,
-.plan-card .btn,
-.plan-card a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 43px;
-  padding: 11px 18px;
+.select-plan-button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
   border: 0;
   border-radius: 8px;
   background: var(--blue);
-  color: white;
-  font-weight: 700;
-  text-decoration: none;
+  color: var(--white);
+  font-weight: 800;
   transition: background .2s ease;
 }
 
-.plan-card button:hover,
-.plan-card .btn:hover {
+.select-plan-button:hover {
   background: #2690ff;
 }
 
-.plan-card .badge {
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 30px;
-  background: rgba(255,255,255,.15);
-  color: white;
-  font-size: 11px;
-  font-weight: 700;
+.free-plan-card {
+  border-color: #167c61;
+  background: linear-gradient(145deg, #12644f, #073b36);
+}
+
+.free-plan-card .select-plan-button {
+  background: #16a56a;
+}
+
+.free-plan-card .select-plan-button:hover {
+  background: #128655;
 }
 
 /* =====================================================
-   FORMS / CUSTOMER DETAILS
+   FORMS
    ===================================================== */
 
-#details-view form,
 #order-form,
-.payment-card,
-.form-card {
+#activation-code-form {
   width: min(100% - 32px, 470px);
-  margin: 30px auto;
-  padding: 28px;
+  margin: 20px auto 45px;
+  padding: 29px;
   border: 1px solid var(--border);
   border-radius: 17px;
-  background: white;
+  background: var(--white);
   box-shadow: var(--shadow);
 }
 
-#details-view h1,
-#details-view h2,
-#details-view h3 {
+#order-form h2 {
+  margin: 0 0 22px;
   color: var(--navy);
 }
 
-#details-view label,
-#code-entry-view label {
+#order-form label,
+#activation-code-form label {
   display: block;
-  margin: 17px 0 8px;
+  margin: 18px 0 8px;
   color: var(--text);
   font-size: 14px;
   font-weight: 700;
 }
 
+.selected-plan-summary {
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid #c7e1ff;
+  border-radius: 10px;
+  background: #eaf4ff;
+  color: var(--navy);
+  line-height: 1.8;
+}
+
+.form-description {
+  margin: 7px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 input[type="text"],
-input[type="tel"],
-input[type="number"],
-input:not([type]),
-.form-control {
+input[type="tel"] {
   width: 100%;
-  min-height: 48px;
+  min-height: 49px;
   padding: 12px 14px;
   border: 1px solid #ccd8e7;
   border-radius: 9px;
   outline: none;
-  background: white;
+  background: var(--white);
   color: var(--text);
   transition: border .2s, box-shadow .2s;
 }
@@ -330,54 +342,45 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(8, 119, 237, .12);
 }
 
-/* Four-digit reference boxes */
+/* =====================================================
+   FOUR-DIGIT PAYMENT REFERENCE
+   ===================================================== */
 
 #reference-boxes {
   display: flex;
   justify-content: center;
   gap: 10px;
-  margin: 14px 0;
+  margin: 15px 0;
 }
 
 #reference-boxes input {
   width: 53px;
   height: 55px;
+  min-height: 55px;
   padding: 5px;
   border: 1px solid #cbd8e8;
   border-radius: 9px;
   text-align: center;
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 /* =====================================================
    BUTTONS
    ===================================================== */
 
-button,
-.btn {
-  transition: background .2s ease, transform .2s ease;
-}
-
 #submit-order,
-#verify-activation-code,
-#return-plans,
-#cancel-order,
-#details-view button[type="submit"],
-#code-entry-view button[type="submit"] {
-  min-height: 48px;
+#verify-activation-code {
+  display: block;
+  width: 100%;
+  min-height: 49px;
+  margin-top: 18px;
   padding: 12px 20px;
   border: none;
   border-radius: 9px;
-  font-weight: 700;
-}
-
-#submit-order,
-#verify-activation-code,
-#code-entry-view button[type="submit"] {
-  width: 100%;
   background: var(--blue);
-  color: white;
+  color: var(--white);
+  font-weight: 800;
 }
 
 #submit-order:hover,
@@ -387,8 +390,16 @@ button,
 
 #cancel-order,
 #return-plans {
+  display: block;
+  width: 100%;
+  min-height: 45px;
+  margin-top: 12px;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 9px;
   background: #edf3fa;
   color: var(--navy);
+  font-weight: 700;
 }
 
 button:disabled {
@@ -397,40 +408,40 @@ button:disabled {
 }
 
 /* =====================================================
-   PROCESSING / WAITING SCREEN
+   PROCESSING AND ACTIVATION SCREENS
    ===================================================== */
 
-.status-card,
-#processing-view > div,
-#activation-view > div,
-#rejected-view > div {
+#processing-view,
+#activation-view,
+#rejected-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+}
+
+.status-card {
   width: min(100%, 460px);
-  padding: 34px 27px;
+  padding: 35px 27px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: white;
+  background: var(--white);
   text-align: center;
   box-shadow: var(--shadow);
 }
 
-.status-card h1,
-.status-card h2,
-#processing-view h1,
-#processing-view h2,
-#activation-view h1,
-#activation-view h2 {
+.status-card h2 {
   color: var(--navy);
 }
 
-.status-card p,
-#processing-view p,
-#activation-view p {
+.status-card p {
   color: var(--muted);
   line-height: 1.7;
 }
 
-.spinner,
-.loader {
+/* Loading animation */
+
+.spinner {
   width: 43px;
   height: 43px;
   margin: 22px auto;
@@ -447,18 +458,8 @@ button:disabled {
 }
 
 /* =====================================================
-   SIX-DIGIT ACTIVATION CODE
+   ACTIVATION CODE
    ===================================================== */
-
-#code-entry-view form {
-  width: min(100% - 32px, 470px);
-  margin: 30px auto;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  background: white;
-  box-shadow: var(--shadow);
-}
 
 #activation-code {
   width: 100%;
@@ -472,109 +473,88 @@ button:disabled {
   letter-spacing: 9px;
 }
 
-#activation-code-error {
+#activation-code-error,
+#order-error,
+.error {
+  margin: 12px 0;
   color: var(--red);
   font-size: 13px;
+  line-height: 1.6;
 }
 
-#activation-code-success {
+#activation-code-success,
+.success-message {
+  margin: 12px 0;
   color: var(--green);
   font-size: 13px;
 }
 
 /* =====================================================
    SUCCESS PAGE
-   Preserve existing success-page functionality
    ===================================================== */
 
 #success-view {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
   padding: 25px 16px;
   background:
     radial-gradient(circle at 15% 15%, #d9edff 0, transparent 35%),
     linear-gradient(145deg, #eaf4ff, #f7faff);
 }
 
-#success-view > div,
 .success-card {
   width: min(100%, 470px);
   padding: 35px 27px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: white;
+  background: var(--white);
   text-align: center;
   box-shadow: var(--shadow);
 }
 
-#success-view h1,
-#success-view h2 {
+.success-icon {
+  display: flex;
+  width: 65px;
+  height: 65px;
+  margin: 0 auto 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e2f8ed;
+  color: var(--green);
+  font-size: 35px;
+  font-weight: 800;
+}
+
+.success-card h1 {
   color: var(--navy);
 }
 
-#success-view p {
+.success-card p {
   color: var(--muted);
   line-height: 1.7;
 }
 
-#success-order-id {
-  overflow-wrap: anywhere;
-  padding: 12px;
-  border-radius: 8px;
+.order-details {
+  margin-top: 22px;
+  padding: 15px;
+  border-radius: 9px;
   background: #f1f6fc;
-  font-size: 13px;
+  color: var(--navy);
 }
 
-#success-view button,
-#success-view a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 47px;
-  margin-top: 16px;
-  padding: 12px 22px;
-  border: none;
-  border-radius: 9px;
-  background: var(--blue);
-  color: white;
-  font-weight: 700;
-  text-decoration: none;
+#success-order-id {
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 
 /* =====================================================
    REJECTED PAGE
    ===================================================== */
 
-#rejected-view {
-  background: #f2f6fc;
-}
-
-#rejected-view h1,
-#rejected-view h2 {
+#rejected-view .status-card h2 {
   color: var(--red);
-}
-
-#rejected-view p {
-  color: var(--muted);
-  line-height: 1.7;
-}
-
-/* =====================================================
-   ERROR MESSAGES
-   ===================================================== */
-
-.error,
-.form-error,
-#order-error {
-  color: var(--red);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.success-message {
-  color: var(--green);
 }
 
 /* =====================================================
@@ -582,29 +562,32 @@ button:disabled {
    ===================================================== */
 
 footer {
-  padding: 25px 15px;
+  padding: 24px 15px;
   color: #77869b;
   text-align: center;
   font-size: 12px;
 }
 
-footer a {
-  color: var(--blue);
-  text-decoration: none;
+footer p {
+  margin: 5px 0;
 }
 
 /* =====================================================
-   RESPONSIVE DESIGN
+   MOBILE RESPONSIVENESS
    ===================================================== */
 
 @media (max-width: 650px) {
 
   .topbar {
-    padding: 13px 15px;
+    padding: 14px 18px;
+  }
+
+  .brand h2 {
+    font-size: 18px;
   }
 
   .hero {
-    padding: 28px 16px 20px;
+    padding: 30px 10px 22px;
   }
 
   #plans-container {
@@ -617,14 +600,11 @@ footer a {
   }
 
   .plan-card {
-    padding: 20px;
+    padding: 21px;
   }
 
-  #details-view form,
   #order-form,
-  #code-entry-view form,
-  .payment-card,
-  .form-card {
+  #activation-code-form {
     width: calc(100% - 28px);
     padding: 23px 19px;
   }
@@ -638,12 +618,8 @@ footer a {
     height: 52px;
   }
 
-  #success-view > div,
-  .success-card,
   .status-card,
-  #processing-view > div,
-  #activation-view > div,
-  #rejected-view > div {
+  .success-card {
     padding: 28px 20px;
   }
 }
@@ -658,4 +634,6 @@ footer a {
   #activation-code {
     letter-spacing: 6px;
   }
+
 }
+```
