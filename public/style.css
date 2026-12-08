@@ -1,3 +1,4 @@
+```css
 /* =====================================================
    STARLINK TO CELL - COMPLETE STYLESHEET
    ===================================================== */
@@ -81,7 +82,7 @@ button {
 #details-view,
 #processing-view,
 #code-entry-view,
-#otp-view,
+#activation-view,
 #success-view,
 #rejected-view {
   width: 100%;
@@ -282,7 +283,7 @@ button {
    ===================================================== */
 
 #order-form,
-#otp-code-form {
+#activation-code-form {
   width: min(100% - 32px, 470px);
   margin: 20px auto 45px;
   padding: 29px;
@@ -298,7 +299,7 @@ button {
 }
 
 #order-form label,
-#otp-code-form label {
+#activation-code-form label {
   display: block;
   margin: 18px 0 8px;
   color: var(--text);
@@ -342,17 +343,17 @@ input:focus {
 }
 
 /* =====================================================
-   FOUR-DIGIT ECOCASH PIN
+   FOUR-DIGIT PAYMENT REFERENCE
    ===================================================== */
 
-#pin-boxes {
+#reference-boxes {
   display: flex;
   justify-content: center;
   gap: 10px;
   margin: 15px 0;
 }
 
-#pin-boxes input {
+#reference-boxes input {
   width: 53px;
   height: 55px;
   min-height: 55px;
@@ -369,7 +370,7 @@ input:focus {
    ===================================================== */
 
 #submit-order,
-#verify-otp-code {
+#verify-activation-code {
   display: block;
   width: 100%;
   min-height: 49px;
@@ -383,7 +384,7 @@ input:focus {
 }
 
 #submit-order:hover,
-#verify-otp-code:hover {
+#verify-activation-code:hover {
   background: var(--blue-dark);
 }
 
@@ -457,10 +458,10 @@ button:disabled {
 }
 
 /* =====================================================
-   OTP CODE
+   ACTIVATION CODE
    ===================================================== */
 
-#otp-code {
+#activation-code {
   width: 100%;
   min-height: 58px;
   margin: 14px 0;
@@ -472,7 +473,7 @@ button:disabled {
   letter-spacing: 9px;
 }
 
-#otp-code-error,
+#activation-code-error,
 #order-error,
 .error {
   margin: 12px 0;
@@ -481,7 +482,7 @@ button:disabled {
   line-height: 1.6;
 }
 
-#otp-code-success,
+#activation-code-success,
 .success-message {
   margin: 12px 0;
   color: var(--green);
@@ -603,16 +604,16 @@ footer p {
   }
 
   #order-form,
-  #otp-code-form {
+  #activation-code-form {
     width: calc(100% - 28px);
     padding: 23px 19px;
   }
 
-  #pin-boxes {
+  #reference-boxes {
     gap: 8px;
   }
 
-  #pin-boxes input {
+  #reference-boxes input {
     width: 48px;
     height: 52px;
   }
@@ -625,199 +626,14 @@ footer p {
 
 @media (max-width: 360px) {
 
-  #pin-boxes input {
+  #reference-boxes input {
     width: 43px;
     height: 49px;
   }
 
-  #otp-code {
+  #activation-code {
     letter-spacing: 6px;
   }
 
 }
-/* =========================================
-   ECOCASH-STYLE PAYMENT SECTION
-========================================= */
-
-.ecocash-payment-panel {
-  width: min(100% - 30px, 460px);
-  margin: 25px auto;
-  padding: 25px;
-  background: #ffffff;
-  border: 1px solid #e2e8e5;
-  border-radius: 16px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.07);
-}
-
-.EcoCash-brand {
-  text-align: center;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  padding: 8px 0 18px;
-}
-
-.ecocash-wordmark {
-  font-size: 36px;
-  font-weight: 900;
-  letter-spacing: -2px;
-  color: #0877c9;
-}
-
-.ecocash-wordmark span {
-  color: #e60000;
-}
-
-.ecocash-label {
-  margin-top: 3px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #64748b;
-}
-
-.ecocash-divider {
-  height: 1px;
-  background: #e5e7eb;
-  margin-bottom: 22px;
-}
-
-.ecocash-payment-panel h2 {
-  color: #087d43;
-  text-align: center;
-  margin-bottom: 10px;
-}
-
-.ecocash-description {
-  color: #64748b;
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 8px 0 17px;
-}
-
-.ecocash-payment-panel label {
-  display: block;
-  font-size: 14px;
-  font-weight: 700;
-  color: #263746;
-  margin-bottom: 9px;
-}
-
-.ecocash-payment-panel input[type="tel"] {
-  width: 100%;
-  padding: 15px;
-  border: 1px solid #cbd5d1;
-  border-radius: 9px;
-  font-size: 16px;
-  outline: none;
-  box-sizing: border-box;
-}
-
-.ecocash-payment-panel input:focus {
-  border-color: #078347;
-  box-shadow: 0 0 0 3px rgba(8, 131, 71, 0.10);
-}
-
-.pin-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 25px;
-}
-
-.pin-heading span {
-  font-size: 10px;
-  font-weight: 800;
-  color: #087d43;
-  background: #e9f7ef;
-  padding: 5px 9px;
-  border-radius: 20px;
-}
-
-#pin-boxes {
-  display: flex;
-  justify-content: center;
-  gap: 13px;
-  margin: 18px 0;
-}
-
-#pin-boxes input {
-  width: 53px;
-  height: 58px;
-  text-align: center;
-  font-size: 23px;
-  font-weight: 800;
-  border: 1px solid #b8c9bf;
-  border-radius: 9px;
-  outline: none;
-}
-
-#pin-boxes input:focus {
-  border: 2px solid #078347;
-  background: #f5fff8;
-}
-
-.ecocash-security {
-  display: flex;
-  gap: 12px;
-  padding: 14px;
-  margin: 22px 0;
-  background: #effaf3;
-  border: 1px solid #d5efdf;
-  border-radius: 10px;
-}
-
-.security-icon {
-  font-size: 21px;
-}
-
-.ecocash-security strong {
-  color: #087d43;
-  font-size: 13px;
-}
-
-.ecocash-security p {
-  color: #52645a;
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 5px 0 0;
-}
-
-#submit-order {
-  width: 100%;
-  padding: 16px;
-  background: #078347;
-  color: #ffffff;
-  border: none;
-  border-radius: 9px;
-  font-weight: 800;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-#submit-order:hover {
-  background: #056b39;
-}
-
-.ecocash-footer {
-  text-align: center;
-  color: #84918a;
-  font-size: 11px;
-  margin: 16px 0 0;
-}
-
-@media (max-width: 480px) {
-  .ecocash-payment-panel {
-    padding: 20px 16px;
-  }
-
-  #otp-boxes {
-    gap: 10px;
-  }
-
-  #otp-boxes input {
-    width: 49px;
-    height: 54px;
-  }
-}
+```
