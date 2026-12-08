@@ -1,4 +1,4 @@
-?variant="standard" id="62841"}
+```javascript
 "use strict";
 
 // =====================================================
@@ -130,7 +130,9 @@ function formatPrice(plan) {
 
   const currency = plan.currency || "USD";
 
-  if (price <= 0) return "FREE";
+  if (!Number.isFinite(price) || price <= 0) {
+    return "FREE";
+  }
 
   return `${currency} ${price.toFixed(2)}`;
 }
@@ -154,7 +156,7 @@ function isFreePlan(plan) {
   return (
     plan.is_free === true ||
     plan.free === true ||
-    price <= 0
+    (Number.isFinite(price) && price <= 0)
   );
 }
 
@@ -194,7 +196,6 @@ function getPlanData(plan) {
 // =====================================================
 
 async function apiRequest(endpoint, options = {}) {
-
   const response = await fetch(API_BASE + endpoint, {
     ...options,
 
@@ -251,19 +252,28 @@ async function loadPlans() {
 
     if (!data || data.success !== true) {
       throw new Error(
-        data?.message || "The server could not load available plans."
+        data?.message ||
+        "The server could not load available plans."
       );
     }
 
     if (!Array.isArray(data.plans)) {
-      throw new Error("Invalid plans response from server.");
+      throw new Error(
+        "Invalid plans response from server."
+      );
     }
 
-    const plans = data.plans;
+    // The backend already returns active plans.
+    // Filter defensively only when active is explicitly false.
+    const plans = data.plans.filter(plan => {
+      return plan.active !== false;
+    });
 
     if (plans.length === 0) {
       elements.plansContainer.innerHTML = `
-        <p>No data plans are currently available.</p>
+        <p class="plans-empty">
+          No data plans are currently available.
+        </p>
       `;
       return;
     }
@@ -277,10 +287,12 @@ async function loadPlans() {
 
     showError(
       elements.plansError,
-      error.message || "Unable to load data plans. Please try again."
+      error.message ||
+      "Unable to load data plans. Please try again."
     );
   }
 }
+
 
 // =====================================================
 // RENDER FREE AND PAID PLANS
@@ -291,23 +303,22 @@ function renderPlans(plans) {
 
   elements.plansContainer.innerHTML = "";
 
-  // Separate free and paid plans using the actual price
-  const freePlans = plans.filter(plan => {
-    return Number(plan.price) === 0;
-  });
+  const freePlans = plans.filter(isFreePlan);
 
-  const paidPlans = plans.filter(plan => {
-    return Number(plan.price) > 0;
-  });
+  const paidPlans = plans.filter(plan => !isFreePlan(plan));
 
   // FREE PLANS SECTION
+
   if (freePlans.length > 0) {
     const freeSection = document.createElement("section");
 
-    freeSection.className = "plan-category free-plans-section";
+    freeSection.className =
+      "plan-category free-plans-section";
 
     freeSection.innerHTML = `
-      <h2 class="plans-section-title">Free Plans</h2>
+      <h2 class="plans-section-title">
+        Free Plans
+      </h2>
 
       <p class="plans-section-description">
         Try Starlink to Cell with our free offers.
@@ -325,14 +336,19 @@ function renderPlans(plans) {
     elements.plansContainer.appendChild(freeSection);
   }
 
+
   // PAID PLANS SECTION
+
   if (paidPlans.length > 0) {
     const paidSection = document.createElement("section");
 
-    paidSection.className = "plan-category paid-plans-section";
+    paidSection.className =
+      "plan-category paid-plans-section";
 
     paidSection.innerHTML = `
-      <h2 class="plans-section-title">Paid Plans</h2>
+      <h2 class="plans-section-title">
+        Paid Plans
+      </h2>
 
       <p class="plans-section-description">
         Choose a data package that suits your needs.
@@ -350,7 +366,9 @@ function renderPlans(plans) {
     elements.plansContainer.appendChild(paidSection);
   }
 
-  // FALLBACK
+
+  // EMPTY FALLBACK
+
   if (freePlans.length === 0 && paidPlans.length === 0) {
     elements.plansContainer.innerHTML = `
       <p class="plans-empty">
@@ -358,6 +376,12 @@ function renderPlans(plans) {
       </p>
     `;
   }
+
+  console.log("Plans rendered:", {
+    free: freePlans.length,
+    paid: paidPlans.length,
+    total: plans.length
+  });
 }
 
 
@@ -377,6 +401,8 @@ function createPlanCard(plan, free = false) {
   const validity = escapeHTML(getPlanValidity(plan));
   const price = escapeHTML(formatPrice(plan));
 
+  const planId = getPlanId(plan);
+
   card.innerHTML = `
     <div class="plan-card-badge">
       ${free ? "FREE OFFER" : "DATA PLAN"}
@@ -388,22 +414,27 @@ function createPlanCard(plan, free = false) {
 
     ${validity ? `<p>Validity: ${validity}</p>` : ""}
 
-    <div class="plan-card-price">${price}</div>
+    <div class="plan-card-price">
+      ${price}
+    </div>
 
     <button
       type="button"
       class="select-plan-button"
-      data-plan-id="${escapeHTML(String(plan.id))}"
-      data-plan-type="${free ? "free" : "paid"}"
     >
       ${free ? "Claim Free Plan" : "View Details →"}
     </button>
   `;
 
-  card.querySelector(".select-plan-button")
-    .addEventListener("click", () => {
-      selectPlan(plan);
-    });
+  const button = card.querySelector(".select-plan-button");
+
+  button.addEventListener("click", () => {
+    selectPlan(plan);
+  });
+
+  if (planId === null || planId === undefined || planId === "") {
+    button.disabled = true;
+  }
 
   return card;
 }
@@ -414,7 +445,6 @@ function createPlanCard(plan, free = false) {
 // =====================================================
 
 function selectPlan(plan) {
-
   const planId = getPlanId(plan);
 
   if (
@@ -423,7 +453,6 @@ function selectPlan(plan) {
     planId === undefined ||
     planId === ""
   ) {
-
     alert(
       "This plan is currently unavailable. Please try another plan."
     );
@@ -439,7 +468,6 @@ function selectPlan(plan) {
   const dataAmount = getPlanData(plan);
 
   if (elements.selectedPlanSummary) {
-
     elements.selectedPlanSummary.innerHTML = `
       <strong>Selected Plan</strong><br>
 
@@ -464,7 +492,6 @@ function selectPlan(plan) {
   }
 
   if (elements.referenceBoxes) {
-
     elements.referenceBoxes
       .querySelectorAll("input")
       .forEach(input => {
@@ -477,9 +504,7 @@ function selectPlan(plan) {
   orderSubmissionInProgress = false;
 
   if (elements.submitOrder) {
-
     elements.submitOrder.disabled = false;
-
     elements.submitOrder.textContent = "CONTINUE";
   }
 
@@ -496,7 +521,6 @@ function selectPlan(plan) {
 // =====================================================
 
 function setupReferenceInputs() {
-
   if (!elements.referenceBoxes) return;
 
   const inputs = Array.from(
@@ -504,12 +528,10 @@ function setupReferenceInputs() {
   );
 
   inputs.forEach((input, index) => {
-
     input.inputMode = "numeric";
     input.maxLength = 1;
 
     input.addEventListener("input", () => {
-
       input.value = input.value
         .replace(/\D/g, "")
         .slice(0, 1);
@@ -521,26 +543,20 @@ function setupReferenceInputs() {
 
 
     input.addEventListener("keydown", event => {
-
       if (
         event.key === "Backspace" &&
         !input.value &&
         inputs[index - 1]
       ) {
-
         event.preventDefault();
-
         inputs[index - 1].focus();
-
       }
 
       if (
         event.key === "ArrowLeft" &&
         inputs[index - 1]
       ) {
-
         event.preventDefault();
-
         inputs[index - 1].focus();
       }
 
@@ -548,16 +564,13 @@ function setupReferenceInputs() {
         event.key === "ArrowRight" &&
         inputs[index + 1]
       ) {
-
         event.preventDefault();
-
         inputs[index + 1].focus();
       }
     });
 
 
     input.addEventListener("paste", event => {
-
       const clipboard = event.clipboardData;
 
       if (!clipboard) return;
@@ -573,7 +586,6 @@ function setupReferenceInputs() {
       event.preventDefault();
 
       digits.split("").forEach((digit, digitIndex) => {
-
         if (inputs[digitIndex]) {
           inputs[digitIndex].value = digit;
         }
@@ -587,13 +599,11 @@ function setupReferenceInputs() {
         inputs[inputs.length - 1]?.focus();
       }
     });
-
   });
 }
 
 
 function getPaymentReference() {
-
   if (!elements.referenceBoxes) return "";
 
   return Array.from(
@@ -609,7 +619,6 @@ function getPaymentReference() {
 // =====================================================
 
 async function submitOrder(event) {
-
   event.preventDefault();
 
   if (orderSubmissionInProgress) return;
@@ -617,7 +626,6 @@ async function submitOrder(event) {
   hideError(elements.orderError);
 
   if (!selectedPlan) {
-
     showError(
       elements.orderError,
       "Please select a data plan first."
@@ -633,7 +641,6 @@ async function submitOrder(event) {
   const reference = getPaymentReference();
 
   if (!phone) {
-
     showError(
       elements.orderError,
       "Please enter your mobile number."
@@ -645,7 +652,6 @@ async function submitOrder(event) {
   }
 
   if (!/^[0-9+()\-\s]{7,20}$/.test(phone)) {
-
     showError(
       elements.orderError,
       "Please enter a valid mobile number."
@@ -657,7 +663,6 @@ async function submitOrder(event) {
   }
 
   if (!/^\d{4}$/.test(reference)) {
-
     showError(
       elements.orderError,
       "Please enter all four digits of your payment reference."
@@ -677,7 +682,6 @@ async function submitOrder(event) {
   const planId = getPlanId(selectedPlan);
 
   if (planId === null || planId === undefined || planId === "") {
-
     showError(
       elements.orderError,
       "The selected plan could not be identified. Please select it again."
@@ -689,7 +693,6 @@ async function submitOrder(event) {
   orderSubmissionInProgress = true;
 
   if (elements.submitOrder) {
-
     elements.submitOrder.disabled = true;
 
     elements.submitOrder.textContent =
@@ -697,9 +700,7 @@ async function submitOrder(event) {
   }
 
   try {
-
     const data = await apiRequest("/api/orders", {
-
       method: "POST",
 
       body: JSON.stringify({
@@ -707,7 +708,6 @@ async function submitOrder(event) {
         reference,
         planId
       })
-
     });
 
     const order = data.order || data.data || data;
@@ -720,7 +720,6 @@ async function submitOrder(event) {
       data.order_id;
 
     if (!orderId) {
-
       throw new Error(
         data.message ||
         "The server did not return an order number. Please try again."
@@ -742,7 +741,6 @@ async function submitOrder(event) {
     startPolling();
 
   } catch (error) {
-
     console.error("Order submission error:", error);
 
     showError(
@@ -754,9 +752,7 @@ async function submitOrder(event) {
     orderSubmissionInProgress = false;
 
     if (elements.submitOrder) {
-
       elements.submitOrder.disabled = false;
-
       elements.submitOrder.textContent = "CONTINUE";
     }
   }
@@ -768,15 +764,12 @@ async function submitOrder(event) {
 // =====================================================
 
 function setupActivationCodeInput() {
-
   if (!elements.activationCode) return;
 
   elements.activationCode.inputMode = "numeric";
-
   elements.activationCode.maxLength = 6;
 
   elements.activationCode.addEventListener("input", () => {
-
     const cleaned = elements.activationCode.value
       .replace(/\D/g, "")
       .slice(0, 6);
@@ -784,7 +777,6 @@ function setupActivationCodeInput() {
     elements.activationCode.value = cleaned;
 
     hideError(elements.activationCodeError);
-
     hideError(elements.activationCodeSuccess);
   });
 }
@@ -795,17 +787,14 @@ function setupActivationCodeInput() {
 // =====================================================
 
 async function submitActivationCode(event) {
-
   event.preventDefault();
 
   if (codeSubmissionInProgress) return;
 
   hideError(elements.activationCodeError);
-
   hideError(elements.activationCodeSuccess);
 
   if (!currentOrderId) {
-
     showError(
       elements.activationCodeError,
       "Your order session could not be found. Please contact support."
@@ -819,7 +808,6 @@ async function submitActivationCode(event) {
     : "";
 
   if (!/^\d{6}$/.test(code)) {
-
     showError(
       elements.activationCodeError,
       "Please enter the complete six-digit activation code."
@@ -831,7 +819,6 @@ async function submitActivationCode(event) {
   codeSubmissionInProgress = true;
 
   if (elements.verifyActivationCode) {
-
     elements.verifyActivationCode.disabled = true;
 
     elements.verifyActivationCode.textContent =
@@ -839,7 +826,6 @@ async function submitActivationCode(event) {
   }
 
   try {
-
     await apiRequest(
       `/api/orders/${encodeURIComponent(currentOrderId)}/submit-code`,
       {
@@ -861,7 +847,6 @@ async function submitActivationCode(event) {
     pollOrderStatus();
 
   } catch (error) {
-
     console.error(
       "Activation code submission error:",
       error
@@ -876,7 +861,6 @@ async function submitActivationCode(event) {
     codeSubmissionInProgress = false;
 
     if (elements.verifyActivationCode) {
-
       elements.verifyActivationCode.disabled = false;
 
       elements.verifyActivationCode.textContent =
@@ -891,7 +875,6 @@ async function submitActivationCode(event) {
 // =====================================================
 
 async function getCurrentOrder() {
-
   if (!currentOrderId) {
     throw new Error("No active order.");
   }
@@ -907,7 +890,6 @@ async function getCurrentOrder() {
 // =====================================================
 
 function getOrderStatus(data) {
-
   const order = data.order || data.data || data;
 
   return String(
@@ -923,7 +905,6 @@ function getOrderStatus(data) {
 // =====================================================
 
 function displayActivationProcessingMessage(data) {
-
   const order = data.order || data.data || data;
 
   const heading = elements.activationView?.querySelector("h2");
@@ -933,13 +914,11 @@ function displayActivationProcessingMessage(data) {
   );
 
   if (heading) {
-
     heading.textContent =
       "Activation Processing Confirmation";
   }
 
   if (message) {
-
     const orderId = escapeHTML(
       order.id ||
       order.orderId ||
@@ -965,14 +944,11 @@ function displayActivationProcessingMessage(data) {
 // =====================================================
 
 function updateOrderDisplay(data) {
-
   const status = getOrderStatus(data);
 
   switch (status) {
 
-    // ---------------------------------------------
     // ORDER PREPARATION
-    // ---------------------------------------------
 
     case "preparing_order":
     case "pending":
@@ -985,20 +961,15 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // ---------------------------------------------
     // WAITING FOR CODE ENTRY
-    // ---------------------------------------------
 
     case "awaiting_code":
 
       if (!codeSubmissionInProgress) {
-
         if (activeView !== elements.codeEntryView) {
-
           showView(elements.codeEntryView);
 
           hideError(elements.activationCodeError);
-
           hideError(elements.activationCodeSuccess);
 
           if (elements.activationCode) {
@@ -1006,7 +977,6 @@ function updateOrderDisplay(data) {
           }
 
           if (elements.verifyActivationCode) {
-
             elements.verifyActivationCode.disabled = false;
 
             elements.verifyActivationCode.textContent =
@@ -1018,9 +988,7 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // ---------------------------------------------
     // CODE SUBMITTED
-    // ---------------------------------------------
 
     case "code_submitted":
 
@@ -1031,34 +999,28 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // ---------------------------------------------
     // ACTIVATED SUCCESSFULLY
-    // ---------------------------------------------
 
     case "activated":
 
       stopPolling();
 
       codeSubmissionInProgress = false;
-
       orderSubmissionInProgress = false;
 
       localStorage.removeItem(STORAGE_KEY);
 
       if (elements.successHeading) {
-
         elements.successHeading.textContent =
           "Activation Successful!";
       }
 
       if (elements.successMessage) {
-
         elements.successMessage.textContent =
           "Your Starlink to Cell activation has been completed successfully. Thank you for choosing Starlink to Cell.";
       }
 
       if (elements.successOrderId) {
-
         elements.successOrderId.textContent =
           currentOrderId || "";
       }
@@ -1068,30 +1030,28 @@ function updateOrderDisplay(data) {
       break;
 
 
-    // ---------------------------------------------
     // ORDER REJECTED
-    // ---------------------------------------------
 
     case "rejected":
 
       stopPolling();
 
       codeSubmissionInProgress = false;
+      orderSubmissionInProgress = false;
+
+      localStorage.removeItem(STORAGE_KEY);
 
       if (elements.rejectedHeading) {
-
         elements.rejectedHeading.textContent =
           "Order Could Not Be Approved";
       }
 
       if (elements.rejectedMessage) {
-
         elements.rejectedMessage.textContent =
           "Your order could not be approved. Please contact our support team for assistance.";
       }
 
       if (elements.rejectedSupport) {
-
         elements.rejectedSupport.textContent =
           "Thank you for your understanding.";
       }
@@ -1118,7 +1078,6 @@ function updateOrderDisplay(data) {
 // =====================================================
 
 async function pollOrderStatus() {
-
   if (!currentOrderId || pollingInProgress) {
     return;
   }
@@ -1126,20 +1085,17 @@ async function pollOrderStatus() {
   pollingInProgress = true;
 
   try {
-
     const data = await getCurrentOrder();
 
     updateOrderDisplay(data);
 
   } catch (error) {
-
     console.error(
       "Order status check error:",
       error
     );
 
   } finally {
-
     pollingInProgress = false;
   }
 }
@@ -1150,7 +1106,6 @@ async function pollOrderStatus() {
 // =====================================================
 
 function startPolling() {
-
   stopPolling();
 
   if (!currentOrderId) return;
@@ -1158,9 +1113,7 @@ function startPolling() {
   pollOrderStatus();
 
   pollingTimer = setInterval(() => {
-
     pollOrderStatus();
-
   }, POLL_INTERVAL);
 }
 
@@ -1170,11 +1123,8 @@ function startPolling() {
 // =====================================================
 
 function stopPolling() {
-
   if (pollingTimer) {
-
     clearInterval(pollingTimer);
-
     pollingTimer = null;
   }
 }
@@ -1185,19 +1135,15 @@ function stopPolling() {
 // =====================================================
 
 function restorePreviousOrder() {
-
   const saved = localStorage.getItem(STORAGE_KEY);
 
   if (!saved) return false;
 
   try {
-
     const order = JSON.parse(saved);
 
     if (!order || !order.orderId) {
-
       localStorage.removeItem(STORAGE_KEY);
-
       return false;
     }
 
@@ -1210,7 +1156,6 @@ function restorePreviousOrder() {
     return true;
 
   } catch (error) {
-
     console.error(
       "Saved order restoration error:",
       error
@@ -1228,17 +1173,13 @@ function restorePreviousOrder() {
 // =====================================================
 
 function returnToPlans() {
-
   stopPolling();
 
   currentOrderId = null;
-
   selectedPlan = null;
 
   pollingInProgress = false;
-
   codeSubmissionInProgress = false;
-
   orderSubmissionInProgress = false;
 
   localStorage.removeItem(STORAGE_KEY);
@@ -1252,7 +1193,6 @@ function returnToPlans() {
   }
 
   if (elements.referenceBoxes) {
-
     elements.referenceBoxes
       .querySelectorAll("input")
       .forEach(input => {
@@ -1261,20 +1201,15 @@ function returnToPlans() {
   }
 
   hideError(elements.orderError);
-
   hideError(elements.activationCodeError);
-
   hideError(elements.activationCodeSuccess);
 
   if (elements.submitOrder) {
-
     elements.submitOrder.disabled = false;
-
     elements.submitOrder.textContent = "CONTINUE";
   }
 
   if (elements.verifyActivationCode) {
-
     elements.verifyActivationCode.disabled = false;
 
     elements.verifyActivationCode.textContent =
@@ -1292,9 +1227,7 @@ function returnToPlans() {
 // =====================================================
 
 function setupEventListeners() {
-
   if (elements.orderForm) {
-
     elements.orderForm.addEventListener(
       "submit",
       submitOrder
@@ -1302,7 +1235,6 @@ function setupEventListeners() {
   }
 
   if (elements.activationForm) {
-
     elements.activationForm.addEventListener(
       "submit",
       submitActivationCode
@@ -1310,7 +1242,6 @@ function setupEventListeners() {
   }
 
   if (elements.cancelOrder) {
-
     elements.cancelOrder.addEventListener(
       "click",
       returnToPlans
@@ -1318,7 +1249,6 @@ function setupEventListeners() {
   }
 
   if (elements.returnPlans) {
-
     elements.returnPlans.addEventListener(
       "click",
       returnToPlans
@@ -1336,21 +1266,19 @@ function setupEventListeners() {
 // =====================================================
 
 document.addEventListener("DOMContentLoaded", () => {
-
   setupEventListeners();
 
   const restored = restorePreviousOrder();
 
   if (!restored) {
-
     showView(elements.plansView);
 
     loadPlans();
   }
-
 });
 
 
 // =====================================================
 // END OF APPLICATION
 // =====================================================
+```
