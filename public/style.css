@@ -651,6 +651,10 @@ footer p {
 
 .ecocash-brand {
   text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
   padding: 8px 0 18px;
 }
 
