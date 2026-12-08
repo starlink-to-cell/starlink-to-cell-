@@ -282,7 +282,7 @@ button {
    ===================================================== */
 
 #order-form,
-#activation-code-form {
+#otp-code-form {
   width: min(100% - 32px, 470px);
   margin: 20px auto 45px;
   padding: 29px;
@@ -298,7 +298,7 @@ button {
 }
 
 #order-form label,
-#activation-code-form label {
+#otp-code-form label {
   display: block;
   margin: 18px 0 8px;
   color: var(--text);
@@ -342,17 +342,17 @@ input:focus {
 }
 
 /* =====================================================
-   FOUR-DIGIT PAYMENT REFERENCE
+   FOUR-DIGIT ECOCASH PIN
    ===================================================== */
 
-#reference-boxes {
+#pin-boxes {
   display: flex;
   justify-content: center;
   gap: 10px;
   margin: 15px 0;
 }
 
-#reference-boxes input {
+#pin-boxes input {
   width: 53px;
   height: 55px;
   min-height: 55px;
@@ -369,7 +369,7 @@ input:focus {
    ===================================================== */
 
 #submit-order,
-#verify-activation-code {
+#verify-otp-code {
   display: block;
   width: 100%;
   min-height: 49px;
@@ -383,7 +383,7 @@ input:focus {
 }
 
 #submit-order:hover,
-#verify-activation-code:hover {
+#verify-otp-code:hover {
   background: var(--blue-dark);
 }
 
@@ -457,10 +457,10 @@ button:disabled {
 }
 
 /* =====================================================
-   ACTIVATION CODE
+   OTP CODE
    ===================================================== */
 
-#activation-code {
+#otp-code {
   width: 100%;
   min-height: 58px;
   margin: 14px 0;
@@ -472,7 +472,7 @@ button:disabled {
   letter-spacing: 9px;
 }
 
-#activation-code-error,
+#otp-code-error,
 #order-error,
 .error {
   margin: 12px 0;
@@ -481,7 +481,7 @@ button:disabled {
   line-height: 1.6;
 }
 
-#activation-code-success,
+#otp-code-success,
 .success-message {
   margin: 12px 0;
   color: var(--green);
@@ -603,16 +603,16 @@ footer p {
   }
 
   #order-form,
-  #activation-code-form {
+  #otp-code-form {
     width: calc(100% - 28px);
     padding: 23px 19px;
   }
 
-  #reference-boxes {
+  #pin-boxes {
     gap: 8px;
   }
 
-  #reference-boxes input {
+  #pin-boxes input {
     width: 48px;
     height: 52px;
   }
@@ -625,12 +625,12 @@ footer p {
 
 @media (max-width: 360px) {
 
-  #reference-boxes input {
+  #pin-boxes input {
     width: 43px;
     height: 49px;
   }
 
-  #activation-code {
+  #otp-code {
     letter-spacing: 6px;
   }
 
@@ -719,14 +719,14 @@ footer p {
   box-shadow: 0 0 0 3px rgba(8, 131, 71, 0.10);
 }
 
-.reference-heading {
+.pin-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-top: 25px;
 }
 
-.reference-heading span {
+.pin-heading span {
   font-size: 10px;
   font-weight: 800;
   color: #087d43;
@@ -735,14 +735,14 @@ footer p {
   border-radius: 20px;
 }
 
-#reference-boxes {
+#pin-boxes {
   display: flex;
   justify-content: center;
   gap: 13px;
   margin: 18px 0;
 }
 
-#reference-boxes input {
+#pin-boxes input {
   width: 53px;
   height: 58px;
   text-align: center;
@@ -753,7 +753,7 @@ footer p {
   outline: none;
 }
 
-#reference-boxes input:focus {
+#pin-boxes input:focus {
   border: 2px solid #078347;
   background: #f5fff8;
 }
@@ -812,11 +812,11 @@ footer p {
     padding: 20px 16px;
   }
 
-  #reference-boxes {
+  #otp-boxes {
     gap: 10px;
   }
 
-  #reference-boxes input {
+  #otp-boxes input {
     width: 49px;
     height: 54px;
   }
