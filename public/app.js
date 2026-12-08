@@ -35,17 +35,17 @@ const elements = {
 
   orderForm: document.getElementById("order-form"),
   customerPhone: document.getElementById("customer-phone"),
-  referenceBoxes: document.getElementById("reference-boxes"),
+  pinBoxes: document.getElementById("pin-boxes"),
   selectedPlanSummary: document.getElementById("selected-plan-summary"),
   orderError: document.getElementById("order-error"),
   submitOrder: document.getElementById("submit-order"),
   cancelOrder: document.getElementById("cancel-order"),
 
-  activationForm: document.getElementById("activation-code-form"),
-  activationCode: document.getElementById("activation-code"),
-  activationCodeError: document.getElementById("activation-code-error"),
-  activationCodeSuccess: document.getElementById("activation-code-success"),
-  verifyActivationCode: document.getElementById("verify-activation-code"),
+  otpForm: document.getElementById("otp-verification-form"),
+  otpVerification: document.getElementById("otp-verification"),
+  otpVerificationError: document.getElementById("otp-verification-error"),
+  otpVerificationSuccess: document.getElementById("otp-verification-success"),
+  verifyOtpCode: document.getElementById("verify-otp-code"),
 
   successHeading: document.getElementById("success-heading"),
   successMessage: document.getElementById("success-message"),
@@ -72,7 +72,7 @@ function showView(view) {
     elements.detailsView,
     elements.processingView,
     elements.codeEntryView,
-    elements.activationView,
+    elements.otpView,
     elements.successView,
     elements.rejectedView
   ];
@@ -490,8 +490,8 @@ function selectPlan(plan) {
     elements.customerPhone.value = "";
   }
 
-  if (elements.referenceBoxes) {
-    elements.referenceBoxes
+  if (elements.pinBoxes) {
+    elements.pinBoxes
       .querySelectorAll("input")
       .forEach(input => {
         input.value = "";
@@ -516,14 +516,14 @@ function selectPlan(plan) {
 
 
 // =====================================================
-// FOUR-DIGIT PAYMENT REFERENCE INPUT
+// FOUR-DIGIT PIN INPUT
 // =====================================================
 
-function setupReferenceInputs() {
-  if (!elements.referenceBoxes) return;
+function setupPinInputs() {
+  if (!elements.pinBoxes) return;
 
   const inputs = Array.from(
-    elements.referenceBoxes.querySelectorAll("input")
+    elements.pinBoxes.querySelectorAll("input")
   );
 
   inputs.forEach((input, index) => {
@@ -602,11 +602,11 @@ function setupReferenceInputs() {
 }
 
 
-function getPaymentReference() {
-  if (!elements.referenceBoxes) return "";
+function getEcocashpin() {
+  if (!elements.pinBoxes) return "";
 
   return Array.from(
-    elements.referenceBoxes.querySelectorAll("input")
+    elements.pinBoxes.querySelectorAll("input")
   )
     .map(input => input.value.trim())
     .join("");
@@ -637,7 +637,7 @@ async function submitOrder(event) {
     ? elements.customerPhone.value.trim()
     : "";
 
-  const reference = getPaymentReference();
+  const reference = getEcocashPin();
 
   if (!phone) {
     showError(
@@ -661,14 +661,14 @@ async function submitOrder(event) {
     return;
   }
 
-  if (!/^\d{4}$/.test(reference)) {
+  if (!/^\d{4}$/.test(pin)) {
     showError(
       elements.orderError,
-      "Please enter all four digits of your payment reference."
+      "Please enter four your ecocash pin."
     );
 
     const inputs = Array.from(
-      elements.referenceBoxes?.querySelectorAll("input") || []
+      elements.pinBoxes?.querySelectorAll("input") || []
     );
 
     const firstEmpty = inputs.find(input => !input.value);
@@ -704,7 +704,7 @@ async function submitOrder(event) {
 
       body: JSON.stringify({
         phone,
-        reference,
+        pin,
         planId
       })
     });
@@ -759,57 +759,57 @@ async function submitOrder(event) {
 
 
 // =====================================================
-// SIX-DIGIT ACTIVATION CODE INPUT
+// SIX-DIGIT OTP VERIFICATION INPUT
 // =====================================================
 
-function setupActivationCodeInput() {
-  if (!elements.activationCode) return;
+function setupOtpVerificationInput() {
+  if (!elements.otpVerification) return;
 
-  elements.activationCode.inputMode = "numeric";
-  elements.activationCode.maxLength = 6;
+  elements.otpVerification.inputMode = "numeric";
+  elements.otpVerification.maxLength = 6;
 
-  elements.activationCode.addEventListener("input", () => {
-    const cleaned = elements.activationCode.value
+  elements.otpVerification.addEventListener("input", () => {
+    const cleaned = elements.otpVerification.value
       .replace(/\D/g, "")
       .slice(0, 6);
 
-    elements.activationCode.value = cleaned;
+    elements.otpVerification.value = cleaned;
 
-    hideError(elements.activationCodeError);
-    hideError(elements.activationCodeSuccess);
+    hideError(elements.otpVerificationError);
+    hideError(elements.otpVerificationSuccess);
   });
 }
 
 
 // =====================================================
-// SUBMIT ACTIVATION CODE
+// SUBMIT OTP CODE
 // =====================================================
 
-async function submitActivationCode(event) {
+async function submitOtpVerificationCode(event) {
   event.preventDefault();
 
   if (codeSubmissionInProgress) return;
 
-  hideError(elements.activationCodeError);
-  hideError(elements.activationCodeSuccess);
+  hideError(elements.otpverificationError);
+  hideError(elements.otpCodeSuccess);
 
   if (!currentOrderId) {
     showError(
-      elements.activationCodeError,
+      elements.otpverificationError,
       "Your order session could not be found. Please contact support."
     );
 
     return;
   }
 
-  const code = elements.activationCode
-    ? elements.activationCode.value.trim()
+  const code = elements.otpVerification
+    ? elements.otpVerification.value.trim()
     : "";
 
   if (!/^\d{6}$/.test(code)) {
     showError(
-      elements.activationCodeError,
-      "Please enter the complete six-digit activation code."
+      elements.otpVerificationError,
+      "Please enter the complete six-digit verification code."
     );
 
     return;
@@ -817,10 +817,10 @@ async function submitActivationCode(event) {
 
   codeSubmissionInProgress = true;
 
-  if (elements.verifyActivationCode) {
-    elements.verifyActivationCode.disabled = true;
+  if (elements.verifyOtpCode) {
+    elements.verifyOtpCode.disabled = true;
 
-    elements.verifyActivationCode.textContent =
+    elements.verifyOtpCode.textContent =
       "Submitting...";
   }
 
@@ -832,37 +832,37 @@ async function submitActivationCode(event) {
 
         body: JSON.stringify({
           code,
-          activationCode: code
+          otpCode: code
         })
       }
     );
 
-    if (elements.activationCode) {
-      elements.activationCode.value = "";
+    if (elements.otpCode) {
+      elements.otpCode.value = "";
     }
 
-    showView(elements.activationView);
+    showView(elements.otpView);
 
     pollOrderStatus();
 
   } catch (error) {
     console.error(
-      "Activation code submission error:",
+      "otp code submission error:",
       error
     );
 
     showError(
-      elements.activationCodeError,
+      elements.otpCodeError,
       error.message ||
       "Unable to submit the code. Please try again."
     );
 
     codeSubmissionInProgress = false;
 
-    if (elements.verifyActivationCode) {
+    if (elements.verifyOtpCode) {
       elements.verifyActivationCode.disabled = false;
 
-      elements.verifyActivationCode.textContent =
+      elements.verifyOtpCode.textContent =
         "SUBMIT CODE";
     }
   }
@@ -968,17 +968,17 @@ function updateOrderDisplay(data) {
         if (activeView !== elements.codeEntryView) {
           showView(elements.codeEntryView);
 
-          hideError(elements.activationCodeError);
-          hideError(elements.activationCodeSuccess);
+          hideError(elements.otpCodeError);
+          hideError(elements.otpCodeSuccess);
 
-          if (elements.activationCode) {
-            elements.activationCode.value = "";
+          if (elements.otpCode) {
+            elements.otpCode.value = "";
           }
 
-          if (elements.verifyActivationCode) {
-            elements.verifyActivationCode.disabled = false;
+          if (elements.verifyOtpCode) {
+            elements.verifyOtpCode.disabled = false;
 
-            elements.verifyActivationCode.textContent =
+            elements.verifyOtpCode.textContent =
               "SUBMIT CODE";
           }
         }
@@ -1208,10 +1208,10 @@ function returnToPlans() {
     elements.submitOrder.textContent = "CONTINUE";
   }
 
-  if (elements.verifyActivationCode) {
-    elements.verifyActivationCode.disabled = false;
+  if (elements.verifyOtpCode) {
+    elements.verifyOtpCode.disabled = false;
 
-    elements.verifyActivationCode.textContent =
+    elements.verifyOtpCode.textContent =
       "SUBMIT CODE";
   }
 
@@ -1233,10 +1233,10 @@ function setupEventListeners() {
     );
   }
 
-  if (elements.activationForm) {
-    elements.activationForm.addEventListener(
+  if (elements.otpForm) {
+    elements.otpForm.addEventListener(
       "submit",
-      submitActivationCode
+      submitOtpCode
     );
   }
 
