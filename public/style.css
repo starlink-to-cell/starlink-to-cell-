@@ -658,11 +658,11 @@ footer p {
   font-size: 36px;
   font-weight: 900;
   letter-spacing: -2px;
-  color: #087d43;
+  color: #0877c9; /* Eco - Blue */
 }
 
 .ecocash-wordmark span {
-  color: #f2a900;
+  color: #e60000; /* Cash - Red */
 }
 
 .ecocash-label {
