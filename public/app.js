@@ -26,7 +26,7 @@ const elements = {
   detailsView: document.getElementById("details-view"),
   processingView: document.getElementById("processing-view"),
   codeEntryView: document.getElementById("code-entry-view"),
-  activationView: document.getElementById("activation-view"),
+  otpView: document.getElementById("otp-view"),
   successView: document.getElementById("success-view"),
   rejectedView: document.getElementById("rejected-view"),
 
