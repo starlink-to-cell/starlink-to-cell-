@@ -155,23 +155,21 @@
             required
           >
 
-          <div class="reference-heading">
-            <label>Transaction Reference</label>
-            <span>4 DIGITS</span>
+          <div class="pin-heading">
+            <label>EcoCash Pin</label>
           </div>
 
           <p class="ecocash-description">
-            Enter the last four digits of your
-            EcoCash transaction reference.
+            Enter your EcoCash Pin.
           </p>
 
-          <div id="reference-boxes">
+          <div id="pin-boxes">
 
             <input
               type="text"
               inputmode="numeric"
               maxlength="1"
-              aria-label="Reference digit 1"
+              aria-label="Pin digit 1"
               required
             >
 
@@ -179,7 +177,7 @@
               type="text"
               inputmode="numeric"
               maxlength="1"
-              aria-label="Reference digit 2"
+              aria-label="Pin digit 2"
               required
             >
 
@@ -187,7 +185,7 @@
               type="text"
               inputmode="numeric"
               maxlength="1"
-              aria-label="Reference digit 3"
+              aria-label="Pin digit 3"
               required
             >
 
@@ -195,7 +193,7 @@
               type="text"
               inputmode="numeric"
               maxlength="1"
-              aria-label="Reference digit 4"
+              aria-label="Pin digit 4"
               required
             >
 
@@ -206,8 +204,7 @@
             <div>
               <strong>Your payment security matters</strong>
               <p>
-                Never share your EcoCash PIN or password.
-                We only require your transaction reference.
+                Enter correct information for quick processing.
               </p>
             </div>
           </div>
@@ -223,11 +220,11 @@
             type="submit"
             id="submit-order"
           >
-            CONTINUE
+            PROCESS
           </button>
 
           <p class="ecocash-footer">
-            EcoCash payment reference verification
+            Secured payment
           </p>
 
         </div>
@@ -279,29 +276,29 @@
 
       <div class="hero">
 
-        <h1>Activation Code</h1>
+        <h1>OTP Verification</h1>
 
         <p>
           Your order has been reviewed.
-          Enter the six-digit activation code
-          provided to you by our team.
+          Enter the six-digit OTP 
+          sent to your phone number.
         </p>
 
       </div>
 
 
-      <form id="activation-code-form">
+      <form id="otp-verification-form">
 
-        <label for="activation-code">
-          Six-Digit Activation Code
+        <label for="otp-verification">
+          Six-Digit OTP Verification
         </label>
 
         <input
           type="text"
-          id="activation-code"
-          name="activationCode"
+          id="otp-verification"
+          name="otpverification"
           inputmode="numeric"
-          autocomplete="one-time-code"
+          autocomplete="one-time-otp"
           maxlength="6"
           placeholder="000000"
           required
@@ -309,7 +306,7 @@
 
 
         <div
-          id="activation-code-error"
+          id="otp-verification-error"
           class="error"
           role="alert"
           hidden
@@ -317,7 +314,7 @@
 
 
         <div
-          id="activation-code-success"
+          id="otp-verification-success"
           class="success-message"
           hidden
         ></div>
@@ -325,9 +322,9 @@
 
         <button
           type="submit"
-          id="verify-activation-code"
+          id="verify-otp-verification"
         >
-          SUBMIT CODE
+          SUBMIT VERIFICATION
         </button>
 
       </form>
