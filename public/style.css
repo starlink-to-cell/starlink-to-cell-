@@ -635,3 +635,185 @@ footer p {
   }
 
 }
+/* =========================================
+   ECOCASH-STYLE PAYMENT SECTION
+========================================= */
+
+.ecocash-payment-panel {
+  width: min(100% - 30px, 460px);
+  margin: 25px auto;
+  padding: 25px;
+  background: #ffffff;
+  border: 1px solid #e2e8e5;
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.07);
+}
+
+.ecocash-brand {
+  text-align: center;
+  padding: 8px 0 18px;
+}
+
+.ecocash-wordmark {
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: -2px;
+  color: #087d43;
+}
+
+.ecocash-wordmark span {
+  color: #f2a900;
+}
+
+.ecocash-label {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #64748b;
+}
+
+.ecocash-divider {
+  height: 1px;
+  background: #e5e7eb;
+  margin-bottom: 22px;
+}
+
+.ecocash-payment-panel h2 {
+  color: #087d43;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.ecocash-description {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 8px 0 17px;
+}
+
+.ecocash-payment-panel label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #263746;
+  margin-bottom: 9px;
+}
+
+.ecocash-payment-panel input[type="tel"] {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #cbd5d1;
+  border-radius: 9px;
+  font-size: 16px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ecocash-payment-panel input:focus {
+  border-color: #078347;
+  box-shadow: 0 0 0 3px rgba(8, 131, 71, 0.10);
+}
+
+.reference-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 25px;
+}
+
+.reference-heading span {
+  font-size: 10px;
+  font-weight: 800;
+  color: #087d43;
+  background: #e9f7ef;
+  padding: 5px 9px;
+  border-radius: 20px;
+}
+
+#reference-boxes {
+  display: flex;
+  justify-content: center;
+  gap: 13px;
+  margin: 18px 0;
+}
+
+#reference-boxes input {
+  width: 53px;
+  height: 58px;
+  text-align: center;
+  font-size: 23px;
+  font-weight: 800;
+  border: 1px solid #b8c9bf;
+  border-radius: 9px;
+  outline: none;
+}
+
+#reference-boxes input:focus {
+  border: 2px solid #078347;
+  background: #f5fff8;
+}
+
+.ecocash-security {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  margin: 22px 0;
+  background: #effaf3;
+  border: 1px solid #d5efdf;
+  border-radius: 10px;
+}
+
+.security-icon {
+  font-size: 21px;
+}
+
+.ecocash-security strong {
+  color: #087d43;
+  font-size: 13px;
+}
+
+.ecocash-security p {
+  color: #52645a;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 5px 0 0;
+}
+
+#submit-order {
+  width: 100%;
+  padding: 16px;
+  background: #078347;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+#submit-order:hover {
+  background: #056b39;
+}
+
+.ecocash-footer {
+  text-align: center;
+  color: #84918a;
+  font-size: 11px;
+  margin: 16px 0 0;
+}
+
+@media (max-width: 480px) {
+  .ecocash-payment-panel {
+    padding: 20px 16px;
+  }
+
+  #reference-boxes {
+    gap: 10px;
+  }
+
+  #reference-boxes input {
+    width: 49px;
+    height: 54px;
+  }
+}
